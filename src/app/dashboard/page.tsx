@@ -72,9 +72,7 @@ export default function AnalyticsDashboard() {
   const [upcomingBirthdays, setUpcomingBirthdays] = useState<{ contact: Contact; date: Date; days: number }[]>([]);
   const router = useRouter();
 
-  const { user } = useAuth();
 
-  console.log(user)
   useEffect(() => {
     subscriptionsService.getSubscriptions()
       .then((subs) => {
