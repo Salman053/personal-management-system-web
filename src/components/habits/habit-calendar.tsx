@@ -1,268 +1,139 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ChevronLeft, ChevronRight, Calendar, Flame, Target } from "lucide-react"
-import { motion } from "framer-motion"
-import { cn } from "@/lib/utils"
-import type { Habit } from "@/types/index"
+import { useState } from "react";
+import { ChevronLeft, ChevronRight, Calendar } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import type { Habit } from "@/types/index";
 
 interface HabitCalendarProps {
-  habits: Habit[]
-  onToggleCompletion: (habitId: string, date: Date, completed: boolean) => void
+  habits: Habit[];
+  onToggleCompletion: (habitId: string, date: Date, completed: boolean) => void;
 }
 
 export function HabitCalendar({ habits, onToggleCompletion }: HabitCalendarProps) {
-  const [selectedHabit, setSelectedHabit] = useState<string>(habits[0]?.id || "")
-  const [currentDate, setCurrentDate] = useState(new Date())
+  const [selectedHabit, setSelectedHabit] = useState<string>(habits[0]?.id || "");
+  const [currentDate, setCurrentDate] = useState(new Date());
+  const [toggled, setToggled] = useState<Set<string>>(new Set());
 
-  const selectedHabitData = habits.find((h) => h.id === selectedHabit)
+  const selectedHabitData = habits.find((h) => h.id === selectedHabit);
 
   const getDaysInMonth = (date: Date) => {
-    const year = date.getFullYear()
-    const month = date.getMonth()
-    const firstDay = new Date(year, month, 1)
-    const lastDay = new Date(year, month + 1, 0)
-    const daysInMonth = lastDay.getDate()
-    const startingDayOfWeek = firstDay.getDay()
+    const year = date.getFullYear();
+    const month = date.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const days: (Date | null)[] = [];
+    for (let i = 0; i < firstDay.getDay(); i++) days.push(null);
+    for (let day = 1; day <= lastDay.getDate(); day++) days.push(new Date(year, month, day));
+    return days;
+  };
 
-    const days: (Date | null)[] = []
-
-    // Add empty cells for days before the first day of the month
-    for (let i = 0; i < startingDayOfWeek; i++) {
-      days.push(null)
-    }
-
-    // Add all days of the month
-    for (let day = 1; day <= daysInMonth; day++) {
-      days.push(new Date(year, month, day))
-    }
-
-    return days
-  }
-
-  // Mock completion data - replace with actual logic
-  const isDateCompleted = (date: Date) => {
-    if (!selectedHabitData) return false
-    // Mock: random completion for demo
-    return Math.random() > 0.6
-  }
+  const keyFor = (date: Date) => `${selectedHabit}:${date.toISOString().split("T")[0]}`;
 
   const handleDateClick = (date: Date) => {
-    if (!selectedHabitData) return
-
-    const completed = isDateCompleted(date)
-    onToggleCompletion(selectedHabitData.id, date, !completed)
-  }
+    if (!selectedHabitData) return;
+    const k = keyFor(date);
+    const nextCompleted = !toggled.has(k);
+    setToggled((prev) => {
+      const copy = new Set(prev);
+      if (nextCompleted) copy.add(k);
+      else copy.delete(k);
+      return copy;
+    });
+    onToggleCompletion(selectedHabitData.id, date, nextCompleted);
+  };
 
   const navigateMonth = (direction: "prev" | "next") => {
     setCurrentDate((prev) => {
-      const newDate = new Date(prev)
-      if (direction === "prev") {
-        newDate.setMonth(newDate.getMonth() - 1)
-      } else {
-        newDate.setMonth(newDate.getMonth() + 1)
-      }
-      return newDate
-    })
-  }
+      const next = new Date(prev);
+      next.setMonth(next.getMonth() + (direction === "prev" ? -1 : 1));
+      return next;
+    });
+  };
 
-  const days = getDaysInMonth(currentDate)
-  const monthYear = currentDate.toLocaleDateString("en-US", { month: "long", year: "numeric" })
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
+  const days = getDaysInMonth(currentDate);
+  const monthYear = currentDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
 
   if (habits.length === 0) {
     return (
-      <Card>
-        <CardContent className="p-12">
-          <div className="text-center space-y-4">
-            <Calendar className="w-12 h-12 text-muted-foreground mx-auto" />
-            <div>
-              <h3 className="text-lg font-medium">No habits to display</h3>
-              <p className="text-sm text-muted-foreground mt-2">Create some habits first to see the calendar view.</p>
-            </div>
-          </div>
+      <Card className="border-border/70 shadow-none">
+        <CardContent className="flex flex-col items-center justify-center py-14 text-center">
+          <div className="mb-3 flex size-12 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Calendar className="h-6 w-6" /></div>
+          <p className="font-medium">No habits to display</p>
+          <p className="mt-1 text-sm text-muted-foreground">Create some habits first to see the calendar view.</p>
         </CardContent>
       </Card>
-    )
+    );
   }
 
-  // Mock streak calculation
-  const currentStreak = Math.floor(Math.random() * 15) + 1
-  const completionRate = Math.random() * 0.4 + 0.6
-
   return (
-    <div className="space-y-6">
-      {/* Habit Selection and Stats */}
-      <div className="grid lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2">
-                <Calendar className="w-5 h-5" />
-                Habit Calendar
-              </CardTitle>
-              <Select value={selectedHabit} onValueChange={setSelectedHabit}>
-                <SelectTrigger className="w-[250px]">
-                  <SelectValue placeholder="Select a habit" />
-                </SelectTrigger>
-                <SelectContent>
-                  {habits.map((habit) => (
-                    <SelectItem key={habit.id} value={habit.id}>
-                      <div className="flex items-center gap-2">
-                        <span>{habit.icon}</span>
-                        <span>{habit.name}</span>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </CardHeader>
-        </Card>
-
-        {/* Habit Stats */}
-        {selectedHabitData && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Current Stats</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Flame className="w-4 h-4 text-habit-streak" />
-                  <span className="text-sm">Current Streak</span>
-                </div>
-                <Badge className="bg-habit-streak text-white">{currentStreak} days</Badge>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Target className="w-4 h-4 text-primary" />
-                  <span className="text-sm">Completion Rate</span>
-                </div>
-                <Badge variant="secondary">{Math.round(completionRate * 100)}%</Badge>
-              </div>
-
-              <div className="pt-2 border-t">
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-2xl">{selectedHabitData.icon}</span>
-                  <div>
-                    <div className="font-medium">{selectedHabitData.name}</div>
-                    <div className="text-sm text-muted-foreground capitalize">
-                      {selectedHabitData.category} • {selectedHabitData.type}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-      </div>
-
-      {/* Calendar */}
-      <Card>
-        <CardContent className="p-6">
-          {/* Month Navigation */}
-          <div className="flex items-center justify-between mb-6">
-            <Button variant="outline" size="icon" onClick={() => navigateMonth("prev")}>
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <h3 className="text-xl font-semibold">{monthYear}</h3>
-            <Button variant="outline" size="icon" onClick={() => navigateMonth("next")}>
-              <ChevronRight className="h-4 w-4" />
-            </Button>
+    <Card className="border-border/70 shadow-none">
+      <CardHeader className="pb-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="text-base font-semibold">Habit calendar</CardTitle>
+            <CardDescription>Select a habit and tap a date to log completion.</CardDescription>
           </div>
+          <Select value={selectedHabit} onValueChange={setSelectedHabit}>
+            <SelectTrigger className="w-full sm:w-[260px]"><SelectValue placeholder="Select a habit" /></SelectTrigger>
+            <SelectContent>
+              {habits.map((habit) => (
+                <SelectItem key={habit.id} value={habit.id}>
+                  <span className="mr-2">{habit.icon}</span>{habit.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex items-center justify-between">
+          <Button variant="outline" size="icon" onClick={() => navigateMonth("prev")} aria-label="Previous month"><ChevronLeft className="h-4 w-4" /></Button>
+          <h3 className="text-sm font-semibold">{monthYear}</h3>
+          <Button variant="outline" size="icon" onClick={() => navigateMonth("next")} aria-label="Next month"><ChevronRight className="h-4 w-4" /></Button>
+        </div>
 
-          {/* Calendar Grid */}
-          <div className="w-full overflow-x-auto">
-            <div className="grid grid-cols-7 gap-1 sm:gap-2 min-w-[300px] sm:min-w-0">
-            {/* Day headers */}
+        <div className="overflow-x-auto">
+          <div className="grid min-w-[320px] grid-cols-7 gap-1">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-              <div key={day} className="text-center text-xs sm:text-sm font-medium text-muted-foreground p-1 sm:p-3 truncate">
-                {day}
-              </div>
+              <div key={day} className="p-2 text-center text-xs font-medium text-muted-foreground">{day}</div>
             ))}
-
-            {/* Calendar days */}
             {days.map((date, index) => {
-              if (!date) {
-                return <div key={index} className="p-3" />
-              }
-
-              const isCompleted = isDateCompleted(date)
-              const isToday = date.getTime() === today.getTime()
-              const isFuture = date > today
-
+              if (!date) return <div key={index} className="p-2" />;
+              const isToday = date.getTime() === today.getTime();
+              const isFuture = date > today;
+              const isMarked = toggled.has(keyFor(date));
               return (
-                <motion.div
+                <button
                   key={index}
-                  whileHover={{ scale: isFuture ? 1 : 1.05 }}
-                  whileTap={{ scale: isFuture ? 1 : 0.95 }}
-                >
-                  <Button
-                    variant="ghost"
-                    className={cn(
-                      "h-12 w-full p-0 text-sm relative transition-all duration-200",
-                      isCompleted &&
-                        selectedHabitData?.type === "build" &&
-                        "bg-success/20 text-success hover:bg-success/30",
-                      isCompleted && selectedHabitData?.type === "quit" && "bg-info/20 text-info hover:bg-info/30",
-                      isCompleted &&
-                        selectedHabitData?.type === "maintain" &&
-                        "bg-primary/20 text-primary hover:bg-primary/30",
-                      !isCompleted && "hover:bg-muted",
-                      isToday && "ring-2 ring-primary ring-offset-2",
-                      isFuture && "opacity-50 cursor-not-allowed",
-                    )}
-                    onClick={() => !isFuture && handleDateClick(date)}
-                    disabled={isFuture}
-                  >
-                    {date.getDate()}
-                    {isCompleted && (
-                      <div className="absolute top-1 right-1 w-2 h-2 bg-current rounded-full animate-pulse" />
-                    )}
-                  </Button>
-                </motion.div>
-              )
-            })}
-            </div>
-          </div>
-
-          {/* Legend */}
-          {selectedHabitData && (
-            <div className="flex items-center justify-center gap-6 pt-6 border-t text-sm">
-              <div className="flex items-center gap-2">
-                <div
+                  type="button"
+                  disabled={isFuture}
+                  onClick={() => handleDateClick(date)}
                   className={cn(
-                    "w-4 h-4 rounded",
-                    selectedHabitData.type === "build" && "bg-success",
-                    selectedHabitData.type === "quit" && "bg-info",
-                    selectedHabitData.type === "maintain" && "bg-primary",
+                    "relative h-10 rounded-md text-sm transition-colors",
+                    isMarked ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                    isToday && !isMarked && "ring-1 ring-ring",
+                    isFuture && "cursor-not-allowed opacity-40 hover:bg-transparent"
                   )}
-                />
-                <span>
-                  {selectedHabitData.type === "build" && "Completed"}
-                  {selectedHabitData.type === "quit" && "Avoided"}
-                  {selectedHabitData.type === "maintain" && "Maintained"}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 rounded bg-muted border" />
-                <span>Not completed</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 rounded border-2 border-primary" />
-                <span>Today</span>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </div>
-  )
+                >
+                  {date.getDate()}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4 border-t border-border/60 pt-3 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2"><span className="size-3 rounded bg-primary" />Marked</div>
+          <div className="flex items-center gap-2"><span className="size-3 rounded border border-ring" />Today</div>
+          <div className="flex items-center gap-2"><span className="size-3 rounded bg-muted" />Not marked</div>
+        </div>
+      </CardContent>
+    </Card>
+  );
 }

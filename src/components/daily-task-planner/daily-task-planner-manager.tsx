@@ -1,71 +1,106 @@
 "use client";
-import { useState } from "react";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Plus, CheckCircle2, Circle, Clock, Search, ListTodo } from "lucide-react";
+import { toast } from "sonner";
+import { useMainContext } from "@/contexts/app-context";
+import { TaskService } from "@/services/daily-task-planner";
+import type { Task } from "@/types";
+import { PageHeader } from "@/components/shared/page-header";
+import { StatCard } from "@/components/shared/stat-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { TaskDialog, type TaskFormValues } from "./daily-task-dialog";
-import { Plus, CheckCircle, Circle } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
-import { useRouter } from "next/navigation";
-import { useMainContext } from "@/contexts/app-context";
-import type { Task } from "@/types";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ActionMenu } from "../ui/action-menu";
 import ConfirmDialog from "../system/confirm-dialog";
-import { TaskService } from "@/services/daily-task-planner";
-import { toast } from "sonner";
+import { TaskDialog, type TaskFormValues } from "./daily-task-dialog";
 
-// TaskCard component using shadcn Card
+type TaskStatus = "pending" | "in-progress" | "completed";
+
 function TaskCard({
   task,
   onEdit,
   onDelete,
 }: {
-  task: TaskFormValues;
+  task: Task;
   onEdit: (task: Task) => void;
   onDelete: (taskId: string) => void;
 }) {
   const router = useRouter();
+  const isCompleted = task.status === "completed";
   return (
-    <Card className="hover:shadow-md cursor-pointer transition rounded-2xl">
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="text-base font-semibold flex items-center gap-2">
-          {task.status === "completed" ? (
-            <CheckCircle className="text-green-500 h-5 w-5" />
-          ) : (
-            <Circle className="text-muted-foreground h-5 w-5" />
-          )}
-          {task.title}
-        </CardTitle>
+    <Card className="border-border/70 shadow-none transition-colors hover:bg-muted/20">
+      <CardHeader className="flex flex-row items-start justify-between gap-3 pb-3">
+        <button
+          type="button"
+          onClick={() => router.push(`/dashboard/daily-tasks/${task.id}`)}
+          className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+        >
+          <CardTitle className="flex items-center gap-2 text-base font-semibold">
+            {isCompleted ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-chart-3" />
+            ) : (
+              <Circle className="h-4 w-4 shrink-0 text-muted-foreground" />
+            )}
+            <span className="truncate">{task.title}</span>
+          </CardTitle>
+        </button>
         <ActionMenu
           onView={() => router.push(`/dashboard/daily-tasks/${task.id}`)}
-          item={task as Task}
+          item={task}
           onDelete={onDelete}
           onEdit={onEdit}
         />
       </CardHeader>
-      <CardContent>
-        <p className="text-sm text-muted-foreground mb-2">
-          {task.type} • {task.for}
-        </p>
-
-        <p className="text-sm mb-2">{task.description}</p>
+      <CardContent className="space-y-3">
+        <div className="flex flex-wrap gap-2">
+          <Badge variant="outline" className="capitalize">{task.type}</Badge>
+          <Badge variant="secondary" className="capitalize">{task.for || "self"}</Badge>
+          <Badge variant={isCompleted ? "default" : "outline"} className="capitalize">
+            {task.status === "in-progress" ? "In progress" : task.status}
+          </Badge>
+        </div>
+        {task.description && <p className="line-clamp-2 text-sm text-muted-foreground">{task.description}</p>}
       </CardContent>
     </Card>
   );
 }
 
 export default function DailyTaskPlannerManager() {
-  // Dialog states
   const { dailyTasks } = useMainContext();
-  const [status, setStatus] = useState<string>("in-progress");
+  const [activeTab, setActiveTab] = useState<TaskStatus>("in-progress");
+  const [search, setSearch] = useState("");
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<TaskFormValues | null>(null);
   const [deletingTask, setDeletingTask] = useState("");
   const [deletingDialogOpen, setDeletingDialogOpen] = useState(false);
 
-  const uniqueTasks = dailyTasks.filter(
-    (task: Task, index: number, self: Task[]) =>
-      index === self.findIndex((t: Task) => t.id === task.id)
-  );
+  const uniqueTasks = useMemo(() => {
+    const seen = new Set<string>();
+    return (dailyTasks || []).filter((task: Task) => {
+      if (!task?.id || seen.has(task.id)) return false;
+      seen.add(task.id);
+      return true;
+    });
+  }, [dailyTasks]);
+
+  const counts = useMemo(() => ({
+    pending: uniqueTasks.filter((t: Task) => t.status === "pending").length,
+    inProgress: uniqueTasks.filter((t: Task) => t.status === "in-progress").length,
+    completed: uniqueTasks.filter((t: Task) => t.status === "completed").length,
+  }), [uniqueTasks]);
+
+  const filtered = useMemo(() => {
+    const q = search.toLowerCase().trim();
+    return uniqueTasks.filter((t: Task) => {
+      const matchesTab = t.status === activeTab;
+      const matchesSearch = !q || t.title?.toLowerCase().includes(q) || t.description?.toLowerCase().includes(q) || t.for?.toLowerCase().includes(q);
+      return matchesTab && matchesSearch;
+    });
+  }, [uniqueTasks, activeTab, search]);
 
   function openTaskEditor(t?: TaskFormValues) {
     setEditingTask(t || null);
@@ -73,177 +108,101 @@ export default function DailyTaskPlannerManager() {
   }
 
   async function handleDelete() {
-    await TaskService.deleteTask(deletingTask)
-      .then(() => {
-        toast.success("Successfully Deleted");
-        setDeletingDialogOpen(false);
-        setDeletingTask("");
-      })
-      .catch((e) => {
-        toast.error("Error" + e.message);
-      });
+    try {
+      await TaskService.deleteTask(deletingTask);
+      toast.success("Task deleted");
+      setDeletingDialogOpen(false);
+      setDeletingTask("");
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to delete task");
+    }
   }
 
-  return (
-    <div className="min-h-screen">
-      <div className="max-w-7xl mx-auto space-y-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Task Manager</h1>
-            <p className="text-muted-foreground text-sm sm:text-lg">
-              Manage your daily tasks and subtasks
-            </p>
-          </div>
-          <Button onClick={() => openTaskEditor()} className="w-full sm:w-auto">
-            <Plus className="mr-2 h-5 w-5" />
-            Add Task
-          </Button>
-        </div>
-        <Tabs defaultValue="active" className="w-full ">
-          <TabsList className="w-full p-1  ">
-            <TabsTrigger className="py-1" value="active">
-              Active Tasks
-            </TabsTrigger>
-            <TabsTrigger className="py-1" value="pending">
-              Pending Tasks
-            </TabsTrigger>
-            <TabsTrigger className="py-1" value="completed">
-              Completed Tasks
-            </TabsTrigger>
-          </TabsList>
+  const emptyLabel: Record<TaskStatus, string> = {
+    pending: "No pending tasks",
+    "in-progress": "No active tasks",
+    completed: "No completed tasks",
+  };
 
-          <TabsContent value="active">
-            {" "}
-            <section>
-              {uniqueTasks.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {uniqueTasks
-                    .filter((t: Task) => t.status === "in-progress")
-                    .map((t: Task, index: number) => (
-                      <TaskCard
-                        key={`active-${t.id}-${index}`}
-                        onDelete={(taskId) => {
-                          setDeletingTask(taskId);
-                          setDeletingDialogOpen(true);
-                        }}
-                        task={t}
-                        onEdit={(task) => {
-                          setEditingTask(task);
-                          setTaskDialogOpen(true);
-                        }}
-                      />
-                    ))}
-                </div>
-              ) : (
-                <p className="text-muted-foreground flex items-center justify-center flex-col gap-4 bg-secondary p-8 sm:p-16 md:p-36 text-center rounded-xl">
-                  No active tasks yet.
-                  <Button
-                    size={"sm"}
-                    className="flex items-center justify-center gap-1"
-                    onClick={() => {
-                      openTaskEditor();
-                      setStatus("in-progress");
-                    }}
-                  >
-                    <Plus size={1} />
-                    Task
-                  </Button>
-                </p>
-              )}
-            </section>{" "}
-          </TabsContent>
-          <TabsContent value="pending">
-            {/* Pending Tasks */}
-            <section>
-              {uniqueTasks.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {uniqueTasks
-                    .filter((t: Task) => t.status === "pending")
-                    .map((t: Task, index: number) => (
-                      <TaskCard
-                        key={`pending-${t.id}-${index}`}
-                        onDelete={(taskId) => {
-                          setDeletingTask(taskId);
-                          setDeletingDialogOpen(true);
-                        }}
-                        task={t}
-                        onEdit={(task) => {
-                          setEditingTask(task);
-                          setTaskDialogOpen(true);
-                        }}
-                      />
-                    ))}
-                </div>
-              ) : (
-                <p className="text-muted-foreground flex items-center justify-center flex-col gap-4 bg-secondary p-8 sm:p-16 md:p-36 text-center rounded-xl">
-                  No pending tasks yet.
-                  <Button
-                    size={"sm"}
-                    className="flex items-center justify-center gap-1"
-                    onClick={() => {
-                      openTaskEditor();
-                      setStatus("pending");
-                    }}
-                  >
-                    <Plus size={1} />
-                    Task
-                  </Button>
-                </p>
-              )}
-            </section>{" "}
-          </TabsContent>
-          <TabsContent value="completed">
-            <section>
-              {uniqueTasks.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {uniqueTasks
-                    .filter((t: Task) => t.status === "completed")
-                    .map((t: Task, index: number) => (
-                      <TaskCard
-                        key={`completed-${t.id}-${index}`}
-                        onDelete={(taskId) => {
-                          setDeletingTask(taskId);
-                          setDeletingDialogOpen(true);
-                        }}
-                        task={t}
-                        onEdit={(task) => {
-                          setEditingTask(task);
-                          setTaskDialogOpen(true);
-                        }}
-                      />
-                    ))}
-                </div>
-              ) : (
-                <p className="text-muted-foreground flex items-center justify-center flex-col gap-4 bg-secondary p-8 sm:p-16 md:p-36 text-center rounded-xl">
-                  No completed tasks yet.
-                  <Button
-                    size={"sm"}
-                    className="flex items-center justify-center gap-1"
-                    onClick={() => {
-                      openTaskEditor();
-                      setStatus("completed");
-                    }}
-                  >
-                    <Plus size={1} />
-                    Task
-                  </Button>
-                </p>
-              )}
-            </section>{" "}
-          </TabsContent>
-        </Tabs>
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Task Planner"
+        description="Plan daily work, track progress, and keep subtasks organized."
+        icon={<ListTodo className="h-5 w-5" />}
+        actions={
+          <Button onClick={() => openTaskEditor()}>
+            <Plus className="h-4 w-4" />
+            Add task
+          </Button>
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3">
+        <StatCard label="In progress" value={counts.inProgress} icon={<Clock className="h-4 w-4" />} tone="bg-chart-2/10 text-chart-2" />
+        <StatCard label="Pending" value={counts.pending} icon={<Circle className="h-4 w-4" />} tone="bg-chart-4/10 text-chart-4" />
+        <StatCard label="Completed" value={counts.completed} icon={<CheckCircle2 className="h-4 w-4" />} tone="bg-chart-3/10 text-chart-3" />
       </div>
 
-      {/* Dialogs */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TaskStatus)} className="w-full sm:w-auto">
+          <TabsList>
+            <TabsTrigger value="in-progress">Active ({counts.inProgress})</TabsTrigger>
+            <TabsTrigger value="pending">Pending ({counts.pending})</TabsTrigger>
+            <TabsTrigger value="completed">Completed ({counts.completed})</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <div className="relative w-full sm:w-72">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tasks..." className="pl-9" aria-label="Search tasks" />
+        </div>
+      </div>
+
+      {filtered.length > 0 ? (
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
+          {filtered.map((t: Task) => (
+            <TaskCard
+              key={t.id}
+              task={t}
+              onDelete={(taskId) => {
+                setDeletingTask(taskId);
+                setDeletingDialogOpen(true);
+              }}
+              onEdit={(task) => {
+                setEditingTask(task as any);
+                setTaskDialogOpen(true);
+              }}
+            />
+          ))}
+        </div>
+      ) : (
+        <Card className="border-border/70 border-dashed shadow-none">
+          <CardContent className="flex flex-col items-center justify-center gap-3 py-14 text-center">
+            <div className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+              <ListTodo className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="font-medium text-foreground">{search ? "No matching tasks" : emptyLabel[activeTab]}</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {search ? "Try a different search term." : "Create a task to get started."}
+              </p>
+            </div>
+            {!search && (
+              <Button variant="outline" onClick={() => openTaskEditor()}>
+                <Plus className="h-4 w-4" />
+                Add task
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       <TaskDialog
-        status={status as any}
+        status={activeTab}
         open={taskDialogOpen}
         onOpenChange={setTaskDialogOpen}
         editingTask={editingTask}
-        onSave={() => {
-          setTaskDialogOpen(false);
-        }}
+        onSave={() => setTaskDialogOpen(false)}
         onCancel={() => setEditingTask(null)}
       />
       <ConfirmDialog

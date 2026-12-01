@@ -187,14 +187,26 @@ class LuckyDrawService {
   }
 
   async getDrawByCode(code: string): Promise<LuckyDraw | null> {
+    const normalized = code.trim().toLowerCase()
     const q = query(
       collection(db, COLLECTION),
-      where("codeLower", "==", code.trim().toLowerCase()),
+      where("codeLower", "==", normalized),
       limit(1),
     )
     const snap = await getDocs(q)
-    if (snap.empty) return null
-    const docSnap = snap.docs[0]
+    if (!snap.empty) {
+      const docSnap = snap.docs[0]
+      return this.mapDraw(docSnap.id, docSnap.data())
+    }
+
+    const fallback = query(
+      collection(db, COLLECTION),
+      where("code", "==", code.trim().toUpperCase()),
+      limit(1),
+    )
+    const fallbackSnap = await getDocs(fallback)
+    if (fallbackSnap.empty) return null
+    const docSnap = fallbackSnap.docs[0]
     return this.mapDraw(docSnap.id, docSnap.data())
   }
 
@@ -250,10 +262,17 @@ class LuckyDrawService {
   }
 
   async completeDraw(id: string, winner: LuckyDrawParticipant): Promise<void> {
+    const draw = await this.getDraw(id)
+    const history = draw?.winnerHistory || []
+    const last = history[history.length - 1]
+    const nextHistory = last?.winnerId === winner.userId && Date.now() - (last.at || 0) < 15000
+      ? history
+      : [...history, { winnerId: winner.userId, winnerName: winner.name, prize: draw?.prize || "", at: Date.now() }].slice(-20)
     await updateDoc(doc(db, COLLECTION, id), {
       status: "completed",
       winnerId: winner.userId,
       winnerName: winner.name,
+      winnerHistory: nextHistory,
       updatedAt: serverTimestamp(),
     })
   }
@@ -264,8 +283,48 @@ class LuckyDrawService {
       winnerId: "",
       winnerName: "",
       drawStartedAt: null,
+      reactions: [],
+      messages: [],
+      votes: {},
+      hypeCount: 0,
       updatedAt: serverTimestamp(),
     })
+  }
+
+  async addReaction(id: string, reaction: { emoji: string; name: string }): Promise<void> {
+    const draw = await this.getDraw(id)
+    if (!draw) return
+    const next = [...(draw.reactions || []), { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, emoji: reaction.emoji, name: reaction.name, at: Date.now() }].slice(-20)
+    await updateDoc(doc(db, COLLECTION, id), { reactions: next, updatedAt: serverTimestamp() })
+  }
+
+  async addMessage(id: string, message: { name: string; text: string }): Promise<void> {
+    const text = message.text.trim().slice(0, 200)
+    if (!text) return
+    const draw = await this.getDraw(id)
+    if (!draw) throw new Error("Draw not found")
+    const next = [...(draw.messages || []), { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name: message.name, text, at: Date.now() }].slice(-30)
+    await updateDoc(doc(db, COLLECTION, id), { messages: next, updatedAt: serverTimestamp() })
+  }
+
+  async addHype(id: string): Promise<void> {
+    const draw = await this.getDraw(id)
+    if (!draw) return
+    await updateDoc(doc(db, COLLECTION, id), { hypeCount: (draw.hypeCount || 0) + 1, updatedAt: serverTimestamp() })
+  }
+
+  async voteForWinner(id: string, voterId: string, votedForId: string): Promise<void> {
+    const draw = await this.getDraw(id)
+    if (!draw || draw.status !== "waiting") return
+    await updateDoc(doc(db, COLLECTION, id), { votes: { ...(draw.votes || {}), [voterId]: votedForId }, updatedAt: serverTimestamp() })
+  }
+
+  async touchPresence(id: string, userId: string): Promise<void> {
+    await updateDoc(doc(db, COLLECTION, id), { [`presence.${userId}`]: Date.now() })
+  }
+
+  async setSoundTheme(id: string, soundTheme: "calm" | "dramatic" | "arcade"): Promise<void> {
+    await updateDoc(doc(db, COLLECTION, id), { soundTheme, updatedAt: serverTimestamp() })
   }
 
   async deleteDraw(id: string): Promise<void> {
@@ -293,6 +352,13 @@ class LuckyDrawService {
         memberId: p.memberId || "",
         joinedAt: timestampToDate(p.joinedAt),
       })),
+      reactions: (data.reactions || []).map((r: any) => ({ id: r.id || "", emoji: r.emoji || "", name: r.name || "", at: Number(r.at) || 0 })),
+      messages: (data.messages || []).map((m: any) => ({ id: m.id || "", name: m.name || "", text: m.text || "", at: Number(m.at) || 0 })),
+      votes: typeof data.votes === "object" && data.votes ? data.votes : {},
+      winnerHistory: (data.winnerHistory || []).map((w: any) => ({ winnerId: w.winnerId || "", winnerName: w.winnerName || "", prize: w.prize || "", at: Number(w.at) || 0 })),
+      presence: typeof data.presence === "object" && data.presence ? data.presence : {},
+      soundTheme: data.soundTheme || "calm",
+      hypeCount: Number(data.hypeCount) || 0,
       winnerId: data.winnerId || undefined,
       winnerName: data.winnerName || undefined,
       committeeId: data.committeeId || undefined,

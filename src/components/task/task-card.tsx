@@ -1,6 +1,6 @@
-import { Edit, Trash2, CalendarDays } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Edit, Trash2, CalendarDays, User } from "lucide-react";
 import { format, isToday, isTomorrow } from "date-fns";
+import { Button } from "@/components/ui/button";
 import { ProjectTask } from "./task-board";
 
 type Props = {
@@ -9,7 +9,16 @@ type Props = {
   onDelete: (id: string) => void;
 };
 
-function prettyDate(date: Date): string {
+function toDate(value: any): Date | null {
+  if (!value) return null;
+  if (value instanceof Date) return value;
+  if (typeof value?.toDate === "function") return value.toDate();
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function prettyDate(value: any): string {
+  const date = toDate(value);
   if (!date) return "No due date";
   if (isToday(date)) return "Today";
   if (isTomorrow(date)) return "Tomorrow";
@@ -18,55 +27,25 @@ function prettyDate(date: Date): string {
 
 export default function TaskCard({ task, onEdit, onDelete }: Props) {
   return (
-    <article className="group relative flex flex-col rounded-xl border bg-card p-4 shadow-sm transition-shadow hover:shadow-md">
-      {/* Header */}
+    <article className="group rounded-lg border border-border/70 bg-card p-3 shadow-none">
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-base font-semibold leading-tight text-foreground">
-          {task.title}
-        </h3>
-
-        <div className="flex gap-1">
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-7 w-7 text-muted-foreground transition hover:text-blue-500 hover:scale-110"
-            onClick={() => onEdit(task)}
-            aria-label={`Edit task "${task.title}"`}
-          >
-            <Edit className="h-4 w-4" />
+        <h3 className="text-sm font-medium leading-snug">{task.title}</h3>
+        <div className="flex shrink-0 gap-0.5">
+          <Button size="icon" variant="ghost" className="size-7 text-muted-foreground" onClick={() => onEdit(task)} aria-label={`Edit task ${task.title}`}>
+            <Edit className="h-3.5 w-3.5" />
           </Button>
-
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-7 w-7 text-muted-foreground transition hover:text-red-500 hover:scale-110"
-            onClick={() => onDelete(task.id)}
-            aria-label={`Delete task "${task.title}"`}
-          >
-            <Trash2 className="h-4 w-4" />
+          <Button size="icon" variant="ghost" className="size-7 text-muted-foreground hover:text-destructive" onClick={() => onDelete(task.id)} aria-label={`Delete task ${task.title}`}>
+            <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </div>
       </div>
 
-      {/* Description */}
-      <p className="mt-2 text-sm text-muted-foreground line-clamp-2">
-        {task.description || "No description provided."}
-      </p>
+      <p className="mt-1.5 line-clamp-2 text-xs text-muted-foreground">{task.description || "No description."}</p>
 
-      {/* Footer */}
-      <div className="mt-auto flex items-center justify-between pt-3">
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <CalendarDays className="h-3.5 w-3.5" />
-          <span>Due {prettyDate(task.dueDate)}</span>
-        </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{prettyDate(task.dueDate)}</span>
+        {task.assignedTo && <span className="flex items-center gap-1"><User className="h-3.5 w-3.5" />{task.assignedTo}</span>}
       </div>
-
-      {/* Assigned */}
-      {task.assignedTo && (
-        <p className="mt-2.5 text-xs font-medium text-primary">
-          👤 {task.assignedTo}
-        </p>
-      )}
     </article>
   );
 }

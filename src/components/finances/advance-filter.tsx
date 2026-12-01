@@ -1,27 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { format } from "date-fns";
+import { CalendarIcon, Filter, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { FinanceRecord } from "@/types/index";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, Filter, X } from 'lucide-react';
-import { format } from "date-fns";
-import { cn } from "@/lib/utils";
-import {  FinanceRecord } from "@/types/index";
 
 interface AdvancedFiltersProps {
   filters: any;
@@ -29,17 +19,14 @@ interface AdvancedFiltersProps {
   transactions: FinanceRecord[];
 }
 
-export function AdvancedFilters({
-  filters,
-  onFiltersChange,
-  transactions,
-}: AdvancedFiltersProps) {
+export function AdvancedFilters({ filters, onFiltersChange, transactions }: AdvancedFiltersProps) {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  // Get unique categories and mediums from transactions
-  const categories = Array.from(new Set(transactions.map(t => t.category))).filter(Boolean);
-  const mediums = Array.from(new Set(transactions.map(t => t.medium))).filter(Boolean);
-  const years = Array.from(new Set(transactions.map(t => new Date(t.date).getFullYear()))).sort((a, b) => b - a);
+  const categories = Array.from(new Set(transactions.map((t) => t.category))).filter(Boolean);
+  const mediums = Array.from(new Set(transactions.map((t) => t.medium))).filter(Boolean);
+  const years = Array.from(new Set(transactions.map((t) => new Date(t.date).getFullYear())))
+    .filter((y) => !Number.isNaN(y))
+    .sort((a, b) => b - a);
 
   const updateFilters = (updates: Partial<any>) => {
     onFiltersChange({ ...filters, ...updates });
@@ -55,7 +42,7 @@ export function AdvancedFilters({
     });
   };
 
-  const hasActiveFilters = 
+  const hasActiveFilters =
     filters.search ||
     filters.type !== "all" ||
     filters.category !== "all" ||
@@ -65,197 +52,139 @@ export function AdvancedFilters({
     filters.dateFilter.year;
 
   return (
-    <Card>
+    <Card className="border-border/70 shadow-none">
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Filter className="h-5 w-5" />
-            Advanced Filters
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <CardTitle className="flex items-center gap-2 text-base font-semibold">
+            <Filter className="h-4 w-4 text-muted-foreground" />
+            Filters
           </CardTitle>
           <div className="flex items-center gap-2">
             {hasActiveFilters && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={clearFilters}
-                className="h-8"
-              >
-                <X className="h-4 w-4 mr-1" />
+              <Button variant="ghost" size="sm" onClick={clearFilters}>
+                <X className="h-4 w-4" />
                 Clear
               </Button>
             )}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setIsExpanded(!isExpanded)}
-              className="h-8"
-            >
-              {isExpanded ? "Collapse" : "Expand"}
+            <Button variant="outline" size="sm" onClick={() => setIsExpanded(!isExpanded)}>
+              {isExpanded ? "Hide filters" : "More filters"}
             </Button>
           </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        {/* Search - Always visible */}
-        <div className="space-y-2">
-          <Label htmlFor="search">Search</Label>
-          <Input
-            id="search"
-            placeholder="Search by description, category, or counterparty..."
-            value={filters.search}
-            onChange={(e) => updateFilters({ search: e.target.value })}
-          />
+        <div className="grid gap-3 md:grid-cols-[1fr_180px]">
+          <div className="space-y-2">
+            <Label htmlFor="finance-search">Search</Label>
+            <Input
+              id="finance-search"
+              placeholder="Search description, category, or counterparty..."
+              value={filters.search}
+              onChange={(e) => updateFilters({ search: e.target.value })}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>Type</Label>
+            <Select value={filters.type} onValueChange={(value) => updateFilters({ type: value })}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="All types" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All types</SelectItem>
+                <SelectItem value="Income">Income</SelectItem>
+                <SelectItem value="Expense">Expense</SelectItem>
+                <SelectItem value="Borrowed">Borrowed</SelectItem>
+                <SelectItem value="Lent">Lent</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
-        {/* Quick Type Filter - Always visible */}
-        {/* <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
-          {["all", "Income", "Expense", "Borrowed", "Lent"].map((type) => (
-            <Button
-              key={type}
-              variant={filters.type === type ? "default" : "outline"}
-              size="sm"
-              onClick={() => updateFilters({ type: type as any })}
-              className="capitalize"
-            >
-              {type}
-            </Button>
-          ))}
-        </div> */}
-
-        {/* Expanded Filters */}
         {isExpanded && (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 pt-4 border-t">
-            {/* Category Filter */}
+          <div className="grid gap-4 border-t border-border/60 pt-4 sm:grid-cols-2 xl:grid-cols-4">
             <div className="space-y-2">
               <Label>Category</Label>
-              <Select
-                value={filters.category}
-                onValueChange={(value) => updateFilters({ category: value })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="All Categories" />
+              <Select value={filters.category} onValueChange={(value) => updateFilters({ category: value })}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="All categories" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Categories</SelectItem>
+                  <SelectItem value="all">All categories</SelectItem>
                   {categories.map((category) => (
-                    <SelectItem key={category} value={category}>
-                      {category}
-                    </SelectItem>
+                    <SelectItem key={category} value={category}>{category}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
 
-            {/* Medium Filter */}
             <div className="space-y-2">
-              <Label>Payment Medium</Label>
-              <Select
-                value={filters.medium}
-                onValueChange={(value) => updateFilters({ medium: value })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="All Mediums" />
+              <Label>Payment medium</Label>
+              <Select value={filters.medium} onValueChange={(value) => updateFilters({ medium: value })}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="All mediums" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Mediums</SelectItem>
+                  <SelectItem value="all">All mediums</SelectItem>
                   {mediums.map((medium) => (
-                    <SelectItem key={medium} value={medium}>
-                      {medium}
-                    </SelectItem>
+                    <SelectItem key={medium} value={medium}>{medium}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
 
-            {/* Year Filter */}
             <div className="space-y-2">
               <Label>Year</Label>
               <Select
                 value={filters.dateFilter.year?.toString() || "all"}
                 onValueChange={(value) =>
                   updateFilters({
-                    dateFilter: {
-                      ...filters.dateFilter,
-                      year: value === "all" ? null : parseInt(value),
-                    },
+                    dateFilter: { ...filters.dateFilter, year: value === "all" ? null : parseInt(value) },
                   })
                 }
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="All Years" />
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="All years" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Years</SelectItem>
+                  <SelectItem value="all">All years</SelectItem>
                   {years.map((year) => (
-                    <SelectItem key={year} value={year.toString()}>
-                      {year}
-                    </SelectItem>
+                    <SelectItem key={year} value={year.toString()}>{year}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
 
-            {/* Date Range */}
-            <div className="space-y-2 md:col-span-2">
-              <Label>Date Range</Label>
-              <div className="flex flex-col sm:flex-row gap-2">
+            <div className="space-y-2 sm:col-span-2 xl:col-span-1">
+              <Label>Date range</Label>
+              <div className="grid grid-cols-2 gap-2">
                 <Popover>
                   <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      className={cn(
-                        "flex-1 justify-start text-left font-normal",
-                        !filters.dateFilter.from && "text-muted-foreground"
-                      )}
-                    >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
-                      {filters.dateFilter.from ? (
-                        format(filters.dateFilter.from, "PPP")
-                      ) : (
-                        <span>From date</span>
-                      )}
+                    <Button variant="outline" className={cn("justify-start px-3 font-normal", !filters.dateFilter.from && "text-muted-foreground")}>
+                      <CalendarIcon className="h-4 w-4" />
+                      {filters.dateFilter.from ? format(filters.dateFilter.from, "MMM d") : "From"}
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0">
+                  <PopoverContent className="w-auto p-0" align="start">
                     <Calendar
                       mode="single"
                       selected={filters.dateFilter.from || undefined}
-                      onSelect={(date) =>
-                        updateFilters({
-                          dateFilter: { ...filters.dateFilter, from: date || null },
-                        })
-                      }
+                      onSelect={(date) => updateFilters({ dateFilter: { ...filters.dateFilter, from: date || null } })}
                       initialFocus
                     />
                   </PopoverContent>
                 </Popover>
-
                 <Popover>
                   <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      className={cn(
-                        "flex-1 justify-start text-left font-normal",
-                        !filters.dateFilter.to && "text-muted-foreground"
-                      )}
-                    >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
-                      {filters.dateFilter.to ? (
-                        format(filters.dateFilter.to, "PPP")
-                      ) : (
-                        <span>To date</span>
-                      )}
+                    <Button variant="outline" className={cn("justify-start px-3 font-normal", !filters.dateFilter.to && "text-muted-foreground")}>
+                      <CalendarIcon className="h-4 w-4" />
+                      {filters.dateFilter.to ? format(filters.dateFilter.to, "MMM d") : "To"}
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0">
+                  <PopoverContent className="w-auto p-0" align="start">
                     <Calendar
                       mode="single"
                       selected={filters.dateFilter.to || undefined}
-                      onSelect={(date) =>
-                        updateFilters({
-                          dateFilter: { ...filters.dateFilter, to: date || null },
-                        })
-                      }
+                      onSelect={(date) => updateFilters({ dateFilter: { ...filters.dateFilter, to: date || null } })}
                       initialFocus
                     />
                   </PopoverContent>

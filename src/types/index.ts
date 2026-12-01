@@ -191,7 +191,7 @@ export interface Reminder {
   userId: string;
   documentId?: string; // link to F
   // inanceRecord / Habit / Project / LearningItem
-  type: "Finance" | "Habit" | "Learning" | "Project";
+  type: "Finance" | "Habit" | "Learning" | "Project" | "Maintenance";
 
   title: string;
   description?: string;
@@ -408,6 +408,7 @@ export interface Goal {
   milestones: Milestone[]
   progress: number
   status: "active" | "completed" | "paused" | "cancelled"
+  deletedAt?: Date
   createdAt: Date
   updatedAt: Date
 }
@@ -602,6 +603,121 @@ export interface TemplateUsage {
   placeholderValues: PlaceholderValues
   generatedSubject: string
   generatedBody: string
+}
+
+export interface Note {
+  id: string
+  userId: string
+  title: string
+  content: string
+  tags: string[]
+  pinned: boolean
+  color?: string
+  deletedAt?: Date
+  createdAt: Date
+  updatedAt: Date
+}
+
+export type SubscriptionBillingCycle = "weekly" | "monthly" | "quarterly" | "yearly"
+export type SubscriptionStatus = "active" | "paused" | "cancelled"
+
+export interface Subscription {
+  id: string
+  userId: string
+  name: string
+  amount: number
+  currency: string
+  billingCycle: SubscriptionBillingCycle
+  nextRenewalDate: Date
+  category: string
+  paymentMethod?: string
+  status: SubscriptionStatus
+  notes?: string
+  deletedAt?: Date
+  createdAt: Date
+  updatedAt: Date
+}
+
+export interface Budget {
+  id: string
+  userId: string
+  category: string
+  month: number
+  year: number
+  amount: number
+  currency: string
+  deletedAt?: Date
+  createdAt: Date
+  updatedAt: Date
+}
+
+export type RecurringFrequency = "weekly" | "monthly" | "yearly"
+
+export interface RecurringTransaction {
+  id: string
+  userId: string
+  type: "Income" | "Expense" | "Borrowed" | "Lent"
+  category: string
+  amount: number
+  currency: string
+  medium: string
+  description?: string
+  counterparty?: string
+  frequency: RecurringFrequency
+  nextDate: Date
+  active: boolean
+  deletedAt?: Date
+  createdAt: Date
+  updatedAt: Date
+}
+
+export interface Contact {
+  id: string
+  userId: string
+  name: string
+  email?: string
+  phone?: string
+  relationship?: string
+  birthday?: Date
+  notes?: string
+  tags: string[]
+  deletedAt?: Date
+  createdAt: Date
+  updatedAt: Date
+}
+
+export type MaintenanceAssetType = "Car" | "Bike" | "Scooter" | "Truck" | "Home Appliance" | "Electronics" | "Other"
+export type MaintenanceStatus = "upcoming" | "due" | "overdue" | "completed"
+
+export interface MaintenanceAsset {
+  id: string
+  userId: string
+  name: string
+  type: MaintenanceAssetType
+  makeModel?: string
+  identifier?: string
+  notes?: string
+  deletedAt?: Date
+  createdAt: Date
+  updatedAt: Date
+}
+
+export interface MaintenanceServiceRecord {
+  id: string
+  userId: string
+  assetId: string
+  assetName: string
+  serviceType: string
+  dueDate?: Date
+  completedDate?: Date
+  dueMileage?: number
+  cost?: number
+  intervalDays?: number
+  status: MaintenanceStatus
+  notes?: string
+  deletedAt?: Date
+  createdAt: Date
+  updatedAt: Date
 }
 
 export * from "./committee"

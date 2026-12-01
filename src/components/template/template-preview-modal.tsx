@@ -1,22 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Copy, Mail, Download } from "lucide-react";
+import { toast } from "sonner";
+import type { EmailTemplate, PlaceholderValues } from "@/types";
+import { TemplateUtils } from "@/lib/template-utils";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { Copy, Mail, Download } from "lucide-react";
-import type { EmailTemplate, PlaceholderValues } from "@/types";
-import { TemplateUtils } from "@/lib/template-utils";
-import { toast } from "sonner";
 
 interface TemplatePreviewModalProps {
   template: EmailTemplate | null;
@@ -24,65 +18,27 @@ interface TemplatePreviewModalProps {
   onClose: () => void;
 }
 
-export function TemplatePreviewModal({
-  template,
-  isOpen,
-  onClose,
-}: TemplatePreviewModalProps) {
-  const [placeholderValues, setPlaceholderValues] = useState<PlaceholderValues>(
-    {}
-  );
-
+export function TemplatePreviewModal({ template, isOpen, onClose }: TemplatePreviewModalProps) {
+  const [placeholderValues, setPlaceholderValues] = useState<PlaceholderValues>({});
   if (!template) return null;
-
-  const handlePlaceholderChange = (key: string, value: string) => {
-    setPlaceholderValues((prev) => ({ ...prev, [key]: value }));
-  };
 
   const preview = TemplateUtils.generatePreview(template, placeholderValues);
 
-  const copyToClipboard = async (
-    text: string,
-    type: "subject" | "body" | "both"
-  ) => {
+  const copyToClipboard = async (type: "subject" | "body" | "both") => {
     try {
-      let textToCopy = "";
-
-      switch (type) {
-        case "subject":
-          textToCopy = preview.subject;
-          break;
-        case "body":
-          textToCopy = preview.body;
-          break;
-        case "both":
-          textToCopy = `Subject: ${preview.subject}\n\n${preview.body}`;
-          break;
-      }
-
+      const textToCopy = type === "subject" ? preview.subject : type === "body" ? preview.body : `Subject: ${preview.subject}\n\n${preview.body}`;
       await navigator.clipboard.writeText(textToCopy);
-      toast(`Email ${type} copied successfully.`);
-    } catch (error) {
-      toast.error("Failed to copy to clipboard.");
-    }
+      toast.success("Copied to clipboard");
+    } catch { toast.error("Failed to copy"); }
   };
 
   const openInEmailClient = () => {
-    const subject = encodeURIComponent(preview.subject);
-    const body = encodeURIComponent(preview.body);
-    const mailtoUrl = `mailto:?subject=${subject}&body=${body}`;
-    window.open(mailtoUrl);
+    window.open(`mailto:?subject=${encodeURIComponent(preview.subject)}&body=${encodeURIComponent(preview.body)}`);
   };
 
   const exportTemplate = (format: "txt" | "html") => {
-    const content =
-      format === "txt"
-        ? `Subject: ${preview.subject}\n\n${preview.body}`
-        : `<h3>${preview.subject}</h3><div style="white-space: pre-wrap;">${preview.body}</div>`;
-
-    const blob = new Blob([content], {
-      type: format === "txt" ? "text/plain" : "text/html",
-    });
+    const content = format === "txt" ? `Subject: ${preview.subject}\n\n${preview.body}` : `<h3>${preview.subject}</h3><div style="white-space: pre-wrap;">${preview.body}</div>`;
+    const blob = new Blob([content], { type: format === "txt" ? "text/plain" : "text/html" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -95,154 +51,53 @@ export function TemplatePreviewModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className=" md:min-w-[900px] max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-5xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Mail className="h-5 w-5" />
-            Preview: {template.title}
-          </DialogTitle>
+          <DialogTitle>Preview: {template.title}</DialogTitle>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Placeholder Values */}
-          <div className="lg:col-span-1">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm">Fill Placeholders</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {template.placeholders.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    No placeholders found in this template.
-                  </p>
-                ) : (
-                  template.placeholders.map((placeholder) => (
-                    <div key={placeholder} className="space-y-1">
-                      <Label
-                        htmlFor={placeholder}
-                        className="text-xs font-medium"
-                      >
-                        {placeholder
-                          .replace(/_/g, " ")
-                          .replace(/\b\w/g, (l) => l.toUpperCase())}
-                      </Label>
-                      <Input
-                        id={placeholder}
-                        value={placeholderValues[placeholder] || ""}
-                        onChange={(e) =>
-                          handlePlaceholderChange(placeholder, e.target.value)
-                        }
-                        placeholder={`Enter ${placeholder}...`}
-                        className="text-sm"
-                      />
-                    </div>
-                  ))
-                )}
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Preview */}
-          <div className="lg:col-span-2">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-sm">Email Preview</CardTitle>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="text-xs">
-                      {template.category}
-                    </Badge>
-                    <Badge variant="outline" className="text-xs">
-                      {template.type}
-                    </Badge>
-                  </div>
+        <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
+          <Card className="border-border/70 shadow-none">
+            <CardHeader className="pb-3"><CardTitle className="text-sm font-medium">Placeholder values</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              {template.placeholders.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No placeholders in this template.</p>
+              ) : template.placeholders.map((placeholder) => (
+                <div key={placeholder} className="space-y-1.5">
+                  <Label htmlFor={placeholder} className="text-xs">{placeholder.replace(/_/g, " ")}</Label>
+                  <Input id={placeholder} value={placeholderValues[placeholder] || ""} onChange={(e) => setPlaceholderValues((prev) => ({ ...prev, [placeholder]: e.target.value }))} placeholder={`Enter ${placeholder}`} />
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {/* Subject Preview */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-medium text-muted-foreground">
-                      SUBJECT LINE
-                    </Label>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        copyToClipboard(preview.subject, "subject")
-                      }
-                    >
-                      <Copy className="h-3 w-3" />
-                    </Button>
-                  </div>
-                  <div className="p-3 bg-muted rounded-lg">
-                    <p className="font-medium text-sm">
-                      {preview.subject || "Subject will appear here..."}
-                    </p>
-                  </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          <Card className="border-border/70 shadow-none">
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="text-sm font-medium">Email preview</CardTitle>
+                <div className="flex gap-2">
+                  <Badge variant="outline">{template.category}</Badge>
+                  <Badge variant="secondary">{template.type}</Badge>
                 </div>
-
-                <Separator />
-
-                {/* Body Preview */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-medium text-muted-foreground">
-                      EMAIL BODY
-                    </Label>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => copyToClipboard(preview.body, "body")}
-                    >
-                      <Copy className="h-3 w-3" />
-                    </Button>
-                  </div>
-                  <div className="p-4 bg-muted rounded-lg min-h-[200px]">
-                    <div className="whitespace-pre-wrap text-sm leading-relaxed">
-                      {preview.body || "Email body will appear here..."}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Actions */}
-                <div className="flex flex-wrap gap-2 pt-4">
-                  <Button
-                    onClick={() => copyToClipboard("", "both")}
-                    className="flex-1"
-                  >
-                    <Copy className="h-4 w-4 mr-2" />
-                    Copy All
-                  </Button>
-
-                  <Button
-                    variant="outline"
-                    onClick={openInEmailClient}
-                    className="flex-1 bg-transparent"
-                  >
-                    <Mail className="h-4 w-4 mr-2" />
-                    Open in Email
-                  </Button>
-
-                  <Button
-                    variant="outline"
-                    onClick={() => exportTemplate("txt")}
-                  >
-                    <Download className="h-4 w-4 mr-2" />
-                    Export TXT
-                  </Button>
-
-                  <Button
-                    variant="outline"
-                    onClick={() => exportTemplate("html")}
-                  >
-                    <Download className="h-4 w-4 mr-2" />
-                    Export HTML
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between"><Label className="text-xs text-muted-foreground">Subject</Label><Button variant="ghost" size="sm" onClick={() => copyToClipboard("subject")}><Copy className="h-3.5 w-3.5" /></Button></div>
+                <div className="rounded-md border border-border/60 bg-muted/20 p-3 text-sm font-medium">{preview.subject || "Subject will appear here..."}</div>
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between"><Label className="text-xs text-muted-foreground">Body</Label><Button variant="ghost" size="sm" onClick={() => copyToClipboard("body")}><Copy className="h-3.5 w-3.5" /></Button></div>
+                <div className="min-h-[220px] rounded-md border border-border/60 bg-muted/20 p-3 text-sm whitespace-pre-wrap leading-relaxed">{preview.body || "Email body will appear here..."}</div>
+              </div>
+              <div className="flex flex-wrap gap-2 border-t border-border/60 pt-4">
+                <Button onClick={() => copyToClipboard("both")}><Copy className="h-4 w-4" />Copy all</Button>
+                <Button variant="outline" onClick={openInEmailClient}><Mail className="h-4 w-4" />Open in email</Button>
+                <Button variant="outline" onClick={() => exportTemplate("txt")}><Download className="h-4 w-4" />TXT</Button>
+                <Button variant="outline" onClick={() => exportTemplate("html")}><Download className="h-4 w-4" />HTML</Button>
+              </div>
+            </CardContent>
+          </Card>
         </div>
       </DialogContent>
     </Dialog>

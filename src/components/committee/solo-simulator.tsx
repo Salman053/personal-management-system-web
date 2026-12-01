@@ -1,314 +1,175 @@
-"use client"
+"use client";
 
-import React, { useMemo, useState } from "react"
-import { Committee, CommitteePayment } from "@/types/committee"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { Progress } from "@/components/ui/progress"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { CheckCircle, Circle, Target, Sparkles, TrendingUp, Calendar, ShieldCheck, Trash2, XCircle } from "lucide-react"
+import React, { useMemo, useState } from "react";
+import { CheckCircle, Circle, Target, TrendingUp, Calendar, ShieldCheck, Trash2, XCircle } from "lucide-react";
+import { Committee, CommitteePayment } from "@/types/committee";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 interface SoloSimulatorProps {
-  committee: Committee
-  payments: CommitteePayment[]
-  onRecordMonthlyDeposit?: (monthNumber: number) => void | Promise<void>
-  onRemoveDeposit?: (payment_id: string, monthNumber: number) => void | Promise<void>
-  onRemoveAllDeposits?: () => void | Promise<void>
+  committee: Committee;
+  payments: CommitteePayment[];
+  onRecordMonthlyDeposit?: (monthNumber: number) => void | Promise<void>;
+  onRemoveDeposit?: (payment_id: string, monthNumber: number) => void | Promise<void>;
+  onRemoveAllDeposits?: () => void | Promise<void>;
 }
 
-export function SoloSimulator({
-  committee,
-  payments,
-  onRecordMonthlyDeposit,
-  onRemoveDeposit,
-  onRemoveAllDeposits,
-}: SoloSimulatorProps) {
-  const [customMonthly, setCustomMonthly] = useState(String(committee.monthlyContribution))
-  const [customMonths, setCustomMonths] = useState(String(committee.totalDurationMonths))
-  const [pendingMonth, setPendingMonth] = useState<number | null>(null)
-  const [clearing, setClearing] = useState(false)
+export function SoloSimulator({ committee, payments, onRecordMonthlyDeposit, onRemoveDeposit, onRemoveAllDeposits }: SoloSimulatorProps) {
+  const [customMonthly, setCustomMonthly] = useState(String(committee.monthlyContribution));
+  const [customMonths, setCustomMonths] = useState(String(committee.totalDurationMonths));
+  const [pendingMonth, setPendingMonth] = useState<number | null>(null);
+  const [clearing, setClearing] = useState(false);
 
-  // Simulator inputs
-  const monthly = Number(customMonthly) || committee.monthlyContribution
-  const duration = Number(customMonths) || committee.totalDurationMonths
-  const totalTargetLumpSum = monthly * duration
+  const monthly = Number(customMonthly) || committee.monthlyContribution;
+  const duration = Number(customMonths) || committee.totalDurationMonths;
+  const totalTargetLumpSum = monthly * duration;
 
-  // De-duplicate paid payments by monthNumber.
-  // If duplicates exist (legacy data), keep the earliest-created one
-  // so the totals match what the timeline grid displays.
   const uniquePaidByMonth = useMemo(() => {
-    const map = new Map<number, CommitteePayment>()
-    payments
-      .filter((p) => p.status === "paid")
-      .forEach((p) => {
-        const existing = map.get(p.monthNumber)
-        if (!existing) {
-          map.set(p.monthNumber, p)
-          return
-        }
-        const existingTs = (existing as any).createdAt?.seconds ?? 0
-        const currentTs = (p as any).createdAt?.seconds ?? 0
-        if (currentTs < existingTs) map.set(p.monthNumber, p)
-      })
-    return map
-  }, [payments])
+    const map = new Map<number, CommitteePayment>();
+    payments.filter((p) => p.status === "paid").forEach((p) => {
+      const existing = map.get(p.monthNumber);
+      if (!existing) { map.set(p.monthNumber, p); return; }
+      const existingTs = (existing as any).createdAt?.seconds ?? 0;
+      const currentTs = (p as any).createdAt?.seconds ?? 0;
+      if (currentTs < existingTs) map.set(p.monthNumber, p);
+    });
+    return map;
+  }, [payments]);
 
-  const paidMonthsCount = uniquePaidByMonth.size
-  const actualSavedAmount = Array.from(uniquePaidByMonth.values()).reduce(
-    (sum, p) => sum + (p.amountPaid || 0),
-    0,
-  )
-
-  // Duplicate detection (for a warning banner)
+  const paidMonthsCount = uniquePaidByMonth.size;
+  const actualSavedAmount = Array.from(uniquePaidByMonth.values()).reduce((sum, p) => sum + (p.amountPaid || 0), 0);
   const duplicateMonths = useMemo(() => {
-    const counts = new Map<number, number>()
-    payments
-      .filter((p) => p.status === "paid")
-      .forEach((p) => counts.set(p.monthNumber, (counts.get(p.monthNumber) || 0) + 1))
-    return Array.from(counts.entries())
-      .filter(([, count]) => count > 1)
-      .map(([m]) => m)
-      .sort((a, b) => a - b)
-  }, [payments])
+    const counts = new Map<number, number>();
+    payments.filter((p) => p.status === "paid").forEach((p) => counts.set(p.monthNumber, (counts.get(p.monthNumber) || 0) + 1));
+    return Array.from(counts.entries()).filter(([, count]) => count > 1).map(([m]) => m).sort((a, b) => a - b);
+  }, [payments]);
 
-  const progressPercentage =
-    totalTargetLumpSum > 0
-      ? Math.min(100, Math.round((actualSavedAmount / totalTargetLumpSum) * 100))
-      : 0
+  const progressPercentage = totalTargetLumpSum > 0 ? Math.min(100, Math.round((actualSavedAmount / totalTargetLumpSum) * 100)) : 0;
 
-  // Guarded handlers
   const handleRecord = async (monthNumber: number) => {
-    if (!onRecordMonthlyDeposit) return
-    if (pendingMonth !== null) return
-    if (uniquePaidByMonth.has(monthNumber)) return
-    setPendingMonth(monthNumber)
-    try {
-      await onRecordMonthlyDeposit(monthNumber)
-    } finally {
-      setPendingMonth(null)
-    }
-  }
+    if (!onRecordMonthlyDeposit || pendingMonth !== null || uniquePaidByMonth.has(monthNumber)) return;
+    setPendingMonth(monthNumber);
+    try { await onRecordMonthlyDeposit(monthNumber); } finally { setPendingMonth(null); }
+  };
 
   const handleRemove = async (paymentId: string, monthNumber: number) => {
-    if (!onRemoveDeposit) return
-    if (pendingMonth !== null) return
-    setPendingMonth(monthNumber)
-    try {
-      await onRemoveDeposit(paymentId, monthNumber)
-    } finally {
-      setPendingMonth(null)
-    }
-  }
+    if (!onRemoveDeposit || pendingMonth !== null) return;
+    setPendingMonth(monthNumber);
+    try { await onRemoveDeposit(paymentId, monthNumber); } finally { setPendingMonth(null); }
+  };
 
   const handleClearAll = async () => {
-    if (!onRemoveAllDeposits) return
-    if (clearing) return
-    setClearing(true)
-    try {
-      await onRemoveAllDeposits()
-    } finally {
-      setClearing(false)
-    }
-  }
+    if (!onRemoveAllDeposits || clearing) return;
+    setClearing(true);
+    try { await onRemoveAllDeposits(); } finally { setClearing(false); }
+  };
 
   return (
     <div className="space-y-6">
-      {/* Duplicate warning banner */}
       {duplicateMonths.length > 0 && (
-        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300">
-          <strong>Duplicate deposits detected</strong> for month
-          {duplicateMonths.length > 1 ? "s " : " "}
-          {duplicateMonths.join(", ")}. Totals are de-duplicated below, but you should remove the extra entries from your database.
+        <div className="rounded-lg border border-chart-4/30 bg-chart-4/10 p-3 text-sm text-foreground">
+          <strong>Duplicate deposits detected</strong> for month{duplicateMonths.length > 1 ? "s" : ""} {duplicateMonths.join(", ")}. Totals are de-duplicated below; remove extra entries if needed.
         </div>
       )}
 
-      {/* Top Banner & Progress */}
-      <Card className="bg-gradient-to-br from-emerald-950/40 via-background to-teal-950/30 border-emerald-500/30 shadow-md">
-        <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+      <Card className="border-border/70 shadow-none">
+        <CardHeader className="pb-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <Badge className="bg-emerald-600 text-white mb-2">Solo Savings discipline</Badge>
-              <CardTitle className="text-2xl font-extrabold text-foreground flex items-center gap-2">
-                <Target className="h-6 w-6 text-emerald-500" />
-                Virtual Committee Goal
-              </CardTitle>
-              <CardDescription>
-                Simulate and discipline yourself to deposit monthly into your virtual committee fund.
-              </CardDescription>
+              <CardTitle className="flex items-center gap-2 text-base font-semibold"><Target className="h-4 w-4 text-muted-foreground" />Solo savings goal</CardTitle>
+              <CardDescription>Track monthly deposits toward your target lump sum.</CardDescription>
             </div>
-
-            <div className="text-right p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-              <span className="text-xs text-emerald-600 dark:text-emerald-400 block font-semibold">Target Lump Sum</span>
-              <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                {committee.currency} {totalTargetLumpSum.toLocaleString()}
-              </span>
+            <div className="rounded-lg border border-border/60 bg-muted/20 p-3 sm:text-right">
+              <p className="text-xs text-muted-foreground">Target lump sum</p>
+              <p className="mt-1 text-xl font-semibold tabular-nums">{committee.currency} {totalTargetLumpSum.toLocaleString()}</p>
             </div>
           </div>
         </CardHeader>
-
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <div className="flex justify-between text-sm">
-              <span className="font-semibold text-muted-foreground">Current Savings Progress</span>
-              <span className="font-bold text-foreground">
-                {committee.currency} {actualSavedAmount.toLocaleString()} / {totalTargetLumpSum.toLocaleString()} ({progressPercentage}%)
-              </span>
+              <span className="text-muted-foreground">Progress</span>
+              <span className="font-medium tabular-nums">{committee.currency} {actualSavedAmount.toLocaleString()} / {totalTargetLumpSum.toLocaleString()} ({progressPercentage}%)</span>
             </div>
-            <Progress value={progressPercentage} className="h-3 bg-muted" />
+            <Progress value={progressPercentage} className="h-2" />
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 text-sm">
-            <div className="p-3 rounded-lg bg-card border border-border flex items-center gap-3">
-              <TrendingUp className="h-8 w-8 text-emerald-500 p-1.5 rounded-lg bg-emerald-500/10" />
-              <div>
-                <span className="text-xs text-muted-foreground block">Monthly Installment</span>
-                <span className="font-bold text-foreground">
-                  {committee.currency} {monthly.toLocaleString()}
-                </span>
-              </div>
-            </div>
-
-            <div className="p-3 rounded-lg bg-card border border-border flex items-center gap-3">
-              <Calendar className="h-8 w-8 text-teal-500 p-1.5 rounded-lg bg-teal-500/10" />
-              <div>
-                <span className="text-xs text-muted-foreground block">Duration</span>
-                <span className="font-bold text-foreground">{duration} Months</span>
-              </div>
-            </div>
-
-            <div className="p-3 rounded-lg bg-card border border-border flex items-center gap-3">
-              <ShieldCheck className="h-8 w-8 text-indigo-500 p-1.5 rounded-lg bg-indigo-500/10" />
-              <div>
-                <span className="text-xs text-muted-foreground block">Completed Deposits</span>
-                <span className="font-bold text-foreground">
-                  {paidMonthsCount} of {duration} Months
-                </span>
-              </div>
-            </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-lg border border-border/60 p-3"><div className="flex items-center gap-2 text-xs text-muted-foreground"><TrendingUp className="h-3.5 w-3.5" />Monthly installment</div><p className="mt-1 font-semibold tabular-nums">{committee.currency} {monthly.toLocaleString()}</p></div>
+            <div className="rounded-lg border border-border/60 p-3"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Calendar className="h-3.5 w-3.5" />Duration</div><p className="mt-1 font-semibold tabular-nums">{duration} months</p></div>
+            <div className="rounded-lg border border-border/60 p-3"><div className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5" />Completed deposits</div><p className="mt-1 font-semibold tabular-nums">{paidMonthsCount} of {duration}</p></div>
           </div>
         </CardContent>
       </Card>
 
-      {/* Dynamic Projection Calculator */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg font-bold flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-amber-500" />
-            Interactive Savings Calculator & Simulator
-          </CardTitle>
-          <CardDescription>Adjust amounts to see future lump sum projections.</CardDescription>
+      <Card className="border-border/70 shadow-none">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-semibold">Savings simulator</CardTitle>
+          <CardDescription>Adjust values to project a different target.</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="simMonthly">Simulate Monthly Contribution ({committee.currency})</Label>
-              <Input
-                id="simMonthly"
-                type="number"
-                min="100"
-                value={customMonthly}
-                onChange={(e) => setCustomMonthly(e.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="simMonths">Simulate Period (Months)</Label>
-              <Input
-                id="simMonths"
-                type="number"
-                min="1"
-                max="120"
-                value={customMonths}
-                onChange={(e) => setCustomMonths(e.target.value)}
-              />
-            </div>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="simMonthly">Monthly contribution ({committee.currency})</Label>
+            <Input id="simMonthly" type="number" min="100" value={customMonthly} onChange={(e) => setCustomMonthly(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="simMonths">Period (months)</Label>
+            <Input id="simMonths" type="number" min="1" max="120" value={customMonths} onChange={(e) => setCustomMonths(e.target.value)} />
           </div>
         </CardContent>
       </Card>
 
-      {/* Month-by-month Milestone Timeline */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
+      <Card className="border-border/70 shadow-none">
+        <CardHeader className="pb-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle className="text-lg font-bold">Monthly Deposit Milestones</CardTitle>
-              <CardDescription>Track each virtual deposit toward your final payout.</CardDescription>
+              <CardTitle className="text-base font-semibold">Monthly deposit milestones</CardTitle>
+              <CardDescription>Record or remove deposits for each month.</CardDescription>
             </div>
             {onRemoveAllDeposits && paidMonthsCount > 0 && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="text-xs gap-1.5 text-destructive border-destructive/30 hover:bg-destructive/10 w-full sm:w-auto"
-                onClick={handleClearAll}
-                disabled={clearing || pendingMonth !== null}
-              >
-                <XCircle className="h-3.5 w-3.5" />
-                {clearing ? "Clearing..." : `Clear All Deposits (${paidMonthsCount})`}
+              <Button size="sm" variant="outline" onClick={handleClearAll} disabled={clearing || pendingMonth !== null}>
+                <XCircle className="h-4 w-4" /> {clearing ? "Clearing..." : `Clear all (${paidMonthsCount})`}
               </Button>
             )}
           </div>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {Array.from({ length: duration }).map((_, idx) => {
-              const mNum = idx + 1
-              const payment = uniquePaidByMonth.get(mNum)
-              const isPaid = !!payment
-              const isPending = pendingMonth === mNum
-              const isBusy = pendingMonth !== null
-
+              const mNum = idx + 1;
+              const payment = uniquePaidByMonth.get(mNum);
+              const isPaid = !!payment;
+              const isPending = pendingMonth === mNum;
+              const isBusy = pendingMonth !== null;
               return (
-                <div
-                  key={mNum}
-                  className={`p-3 rounded-lg border flex items-center justify-between transition-all ${isPaid ? "border-emerald-500/50 bg-emerald-500/10" : "border-border bg-card"
-                    }`}
-                >
+                <div key={mNum} className={`flex items-center justify-between rounded-lg border p-3 ${isPaid ? "border-chart-3/30 bg-chart-3/5" : "border-border/60"}`}>
                   <div className="flex items-center gap-2">
-                    {isPaid ? (
-                      <CheckCircle className="h-5 w-5 text-emerald-500 flex-shrink-0" />
-                    ) : (
-                      <Circle className="h-5 w-5 text-muted-foreground flex-shrink-0" />
-                    )}
+                    {isPaid ? <CheckCircle className="h-4 w-4 text-chart-3" /> : <Circle className="h-4 w-4 text-muted-foreground" />}
                     <div>
-                      <span className="font-semibold text-sm block">Month {mNum}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {committee.currency} {monthly.toLocaleString()}
-                      </span>
+                      <p className="text-sm font-medium">Month {mNum}</p>
+                      <p className="text-xs text-muted-foreground tabular-nums">{committee.currency} {monthly.toLocaleString()}</p>
                     </div>
                   </div>
-
                   <div className="flex items-center gap-1">
                     {isPaid && onRemoveDeposit && payment && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-xs h-7 w-7 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
-                        title="Remove this deposit"
-                        onClick={() => handleRemove(payment.id, mNum)}
-                        disabled={isBusy}
-                      >
+                      <Button size="icon" variant="ghost" className="size-7 text-muted-foreground hover:text-destructive" title="Remove deposit" onClick={() => handleRemove(payment.id, mNum)} disabled={isBusy}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     )}
                     {onRecordMonthlyDeposit && (
-                      <Button
-                        size="sm"
-                        variant={isPaid ? "ghost" : "outline"}
-                        className="text-xs h-7 px-2"
-                        onClick={() => handleRecord(mNum)}
-                        disabled={isPaid || isBusy}
-                      >
+                      <Button size="sm" variant={isPaid ? "ghost" : "outline"} className="h-7 px-2 text-xs" onClick={() => handleRecord(mNum)} disabled={isPaid || isBusy}>
                         {isPending ? "Saving..." : isPaid ? "Paid" : "Record"}
                       </Button>
                     )}
                   </div>
                 </div>
-              )
+              );
             })}
           </div>
         </CardContent>
       </Card>
     </div>
-  )
+  );
 }

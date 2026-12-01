@@ -9,6 +9,7 @@ import { authService, type UserProfile } from "@/services/auth"
 interface AuthContextType {
   user: User | null
   userProfile: UserProfile | null
+  isAdmin: boolean
   loading: boolean
   signIn: (email: string, password: string) => Promise<void>
   signUp: (email: string, password: string, displayName: string) => Promise<void>
@@ -28,9 +29,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(user)
 
       if (user) {
-        // Fetch user profile from Firestore
-        const profile = await authService.getUserProfile(user.uid)
-        setUserProfile(profile)
+        // Ensure user profile exists in Firestore, then load it
+        const profile = await authService.ensureUserProfile(user)
+        if (profile.isActive === false) {
+          await authService.signOut()
+          setUserProfile(null)
+          setUser(null)
+        } else {
+          setUserProfile(profile)
+        }
       } else {
         setUserProfile(null)
       }
@@ -62,6 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = {
     user,
     userProfile,
+    isAdmin: userProfile?.role === "admin",
     loading,
     signIn,
     signUp,

@@ -1,17 +1,16 @@
+import { HelpCircle } from "lucide-react";
+import { PageHeader } from "@/components/shared/page-header";
 import DoubtList from "@/components/doubt/doubt-list";
 
 export default function DoubtsPage() {
-
   return (
-    <main className=" ">
-      <header className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight">Doubt Box</h1>
-        <p className="text-muted-foreground">
-          Capture questions fast. Resolve with clarity. Build your knowledge
-          base.
-        </p>
-      </header>
-      <DoubtList  />
-    </main>
+    <div className="space-y-6">
+      <PageHeader
+        title="Doubt Box"
+        description="Capture questions quickly, resolve them with clarity, and build your knowledge base."
+        icon={<HelpCircle className="h-5 w-5" />}
+      />
+      <DoubtList />
+    </div>
   );
 }

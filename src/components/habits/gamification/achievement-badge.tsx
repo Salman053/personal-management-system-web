@@ -1,87 +1,44 @@
-"use client"
+"use client";
 
-import type { Badge, Achievement } from "@/types"
-import { Card, CardContent } from "@/components/ui/card"
-import { Badge as UIBadge } from "@/components/ui/badge"
-import { Trophy, Star, Flame, Target, Calendar, Zap } from "lucide-react"
-import { motion } from "framer-motion"
+import type { Badge, Achievement } from "@/types";
+import { Trophy, Star, Flame, Target, Calendar, Zap } from "lucide-react";
+import { motion } from "framer-motion";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge as UIBadge } from "@/components/ui/badge";
 
 interface AchievementBadgeProps {
-  badge?: Badge
-  achievement?: Achievement
-  size?: "sm" | "md" | "lg"
-  showProgress?: boolean
+  badge?: Badge;
+  achievement?: Achievement;
+  size?: "sm" | "md" | "lg";
+  showProgress?: boolean;
 }
 
-const iconMap = {
-  trophy: Trophy,
-  star: Star,
-  flame: Flame,
-  target: Target,
-  calendar: Calendar,
-  zap: Zap,
-}
+const iconMap = { trophy: Trophy, star: Star, flame: Flame, target: Target, calendar: Calendar, zap: Zap };
 
 export function AchievementBadge({ badge, achievement, size = "md", showProgress = false }: AchievementBadgeProps) {
-  const item = badge || achievement
-  if (!item) return null
-
-  const IconComponent = iconMap[item.icon as keyof typeof iconMap] || Trophy
-  const isCompleted = badge ? true : achievement?.completed
-  const progress = achievement?.progress || 0
-  const target = achievement?.target || 1
-  const progressPercent = Math.min((progress / target) * 100, 100)
-
-  const sizeClasses = {
-    sm: "w-12 h-12 p-2",
-    md: "w-16 h-16 p-3",
-    lg: "w-20 h-20 p-4",
-  }
-
-  const iconSizes = {
-    sm: "h-4 w-4",
-    md: "h-6 w-6",
-    lg: "h-8 w-8",
-  }
+  const item = badge || achievement;
+  if (!item) return null;
+  const IconComponent = iconMap[item.icon as keyof typeof iconMap] || Trophy;
+  const isCompleted = badge ? true : achievement?.completed;
+  const progress = achievement?.progress || 0;
+  const target = achievement?.target || 1;
+  const progressPercent = Math.min((progress / target) * 100, 100);
+  const sizeClasses = { sm: "size-11 p-2", md: "size-14 p-3", lg: "size-18 p-4" };
+  const iconSizes = { sm: "h-4 w-4", md: "h-5 w-5", lg: "h-7 w-7" };
 
   return (
-    <motion.div
-      initial={{ scale: 0.8, opacity: 0 }}
-      animate={{ scale: 1, opacity: 1 }}
-      whileHover={{ scale: 1.05 }}
-      className="relative"
-    >
-      <Card
-        className={`
-          ${sizeClasses[size]} 
-          ${
-            isCompleted
-              ? "bg-gradient-to-br from-yellow-100 to-orange-100 border-yellow-300 dark:from-yellow-900/20 dark:to-orange-900/20 dark:border-yellow-600"
-              : "bg-gray-100 border-gray-300 dark:bg-gray-800 dark:border-gray-600"
-          }
-          transition-all duration-300 cursor-pointer
-        `}
-        style={{ borderColor: isCompleted ? item.color : undefined }}
-      >
-        <CardContent className="p-0 flex items-center justify-center h-full">
-          <IconComponent
-            className={`${iconSizes[size]} ${isCompleted ? "text-yellow-600" : "text-gray-400"}`}
-            style={{ color: isCompleted ? item.color : undefined }}
-          />
+    <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="relative">
+      <Card className={`${sizeClasses[size]} border-border/70 shadow-none ${isCompleted ? "bg-primary/5" : "bg-muted/30 opacity-70"}`}>
+        <CardContent className="flex h-full items-center justify-center p-0">
+          <IconComponent className={`${iconSizes[size]} ${isCompleted ? "text-primary" : "text-muted-foreground"}`} />
         </CardContent>
-
         {showProgress && achievement && !achievement.completed && (
-          <div className="absolute -bottom-1 left-0 right-0 h-1 bg-gray-200 rounded-full overflow-hidden">
-            <div className="h-full bg-blue-500 transition-all duration-300" style={{ width: `${progressPercent}%` }} />
+          <div className="absolute inset-x-1 -bottom-1 h-1 overflow-hidden rounded-full bg-muted">
+            <div className="h-full bg-primary transition-all" style={{ width: `${progressPercent}%` }} />
           </div>
         )}
       </Card>
-
-      {isCompleted && (
-        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute -top-1 -right-1">
-          <UIBadge className="bg-green-500 text-white text-xs px-1 py-0">✓</UIBadge>
-        </motion.div>
-      )}
+      {isCompleted && <UIBadge className="absolute -right-1 -top-1 h-4 min-w-4 px-1 text-[10px]">✓</UIBadge>}
     </motion.div>
-  )
+  );
 }

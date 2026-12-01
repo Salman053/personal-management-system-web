@@ -1,74 +1,58 @@
-"use client"
+"use client";
 
-import React, { useState } from "react"
-import Link from "next/link"
-import { Committee } from "@/types/committee"
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Users, User, Calendar, DollarSign, Award, Copy, Check, ExternalLink, Trash2, Edit3 } from "lucide-react"
-import ProgressBar from "../shared/progress-bar"
+import { useState } from "react";
+import Link from "next/link";
+import { Users, User, Calendar, Award, Copy, Check, ExternalLink, Trash2, Edit3 } from "lucide-react";
+import { Committee } from "@/types/committee";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 interface CommitteeCardProps {
-  committee: Committee
-  memberCount: number
-  paidThisMonthCount?: number
-  onEdit?: (committee: Committee) => void
-  onDelete?: (id: string) => void
+  committee: Committee;
+  memberCount: number;
+  paidThisMonthCount?: number;
+  onEdit?: (committee: Committee) => void;
+  onDelete?: (id: string) => void;
 }
 
-export function CommitteeCard({
-  committee,
-  memberCount,
-  paidThisMonthCount = 0,
-  onEdit,
-  onDelete,
-}: CommitteeCardProps) {
-  const [copied, setCopied] = useState(false)
-
-  const isSolo = committee.mode === "solo"
-  const totalPool = (committee.monthlyContribution * committee.totalDurationMonths).toLocaleString()
-  const monthlyAmount = committee.monthlyContribution.toLocaleString()
+export function CommitteeCard({ committee, onEdit, onDelete }: CommitteeCardProps) {
+  const [copied, setCopied] = useState(false);
+  const isSolo = committee.mode === "solo";
+  const totalPool = (committee.monthlyContribution * committee.totalDurationMonths).toLocaleString();
+  const monthlyAmount = committee.monthlyContribution.toLocaleString();
 
   const copyPublicLink = (e: React.MouseEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    const url = `${window.location.origin}/committee-portal?id=${committee.id}`
-    navigator.clipboard.writeText(url)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
+    e.preventDefault();
+    e.stopPropagation();
+    const url = `${window.location.origin}/committee-portal?id=${committee.id}`;
+    navigator.clipboard.writeText(url);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   return (
-    <Card className="hover:shadow-lg transition-all duration-300 border border-border/60 bg-card/80 backdrop-blur-sm relative overflow-hidden group">
-      {/* Top indicator bar */}
-      <ProgressBar isSolo={isSolo || false} />
-
+    <Card className="border-border/70 shadow-none transition-colors hover:bg-muted/10">
       <CardHeader className="pb-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Badge variant={isSolo ? "outline" : "default"} className={isSolo ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" : "bg-indigo-600 text-white"}>
-                {isSolo ? <User className="h-3 w-3 mr-1" /> : <Users className="h-3 w-3 mr-1" />}
-                {isSolo ? "Solo Savings" : "Group Committee"}
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={isSolo ? "secondary" : "default"} className="gap-1">
+                {isSolo ? <User className="h-3 w-3" /> : <Users className="h-3 w-3" />}
+                {isSolo ? "Solo savings" : "Group committee"}
               </Badge>
-              <Badge variant={committee.status === "active" ? "secondary" : "outline"}>
-                {committee.status.toUpperCase()}
-              </Badge>
+              <Badge variant="outline" className="capitalize">{committee.status}</Badge>
             </div>
-            <CardTitle className="text-xl font-bold tracking-tight text-foreground group-hover:text-primary transition-colors">
-              {committee.name}
-            </CardTitle>
+            <CardTitle className="text-base font-semibold">{committee.name}</CardTitle>
           </div>
-
-          <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
+          <div className="flex items-center gap-1">
             {onEdit && (
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onEdit(committee)}>
+              <Button variant="ghost" size="icon" className="size-8" onClick={() => onEdit(committee)} aria-label="Edit committee">
                 <Edit3 className="h-4 w-4" />
               </Button>
             )}
             {onDelete && (
-              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => onDelete(committee.id)}>
+              <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-destructive" onClick={() => onDelete(committee.id)} aria-label="Delete committee">
                 <Trash2 className="h-4 w-4" />
               </Button>
             )}
@@ -76,59 +60,35 @@ export function CommitteeCard({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-4 text-sm">
-        {committee.description && (
-          <p className="text-muted-foreground line-clamp-2">{committee.description}</p>
-        )}
-
-        <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-muted/40">
+      <CardContent className="space-y-4">
+        {committee.description && <p className="line-clamp-2 text-sm text-muted-foreground">{committee.description}</p>}
+        <div className="grid grid-cols-2 gap-3 rounded-lg border border-border/60 bg-muted/20 p-3">
           <div>
-            <span className="text-xs text-muted-foreground block">Monthly Contribution</span>
-            <span className="font-semibold text-foreground text-base">
-              {committee.currency} {monthlyAmount}
-            </span>
+            <p className="text-xs text-muted-foreground">Monthly</p>
+            <p className="mt-1 font-semibold tabular-nums">{committee.currency} {monthlyAmount}</p>
           </div>
           <div>
-            <span className="text-xs text-muted-foreground block">Total Lump Sum</span>
-            <span className="font-semibold text-primary text-base">
-              {committee.currency} {totalPool}
-            </span>
+            <p className="text-xs text-muted-foreground">Total pool</p>
+            <p className="mt-1 font-semibold tabular-nums">{committee.currency} {totalPool}</p>
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center justify-between text-xs text-muted-foreground gap-2 pt-1">
-          <div className="flex items-center gap-1">
-            <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-            <span>Duration: {committee.totalDurationMonths} Months</span>
-          </div>
-          {!isSolo && (
-            <div className="flex items-center gap-1">
-              <Award className="h-3.5 w-3.5 text-amber-500" />
-              <span>Mechanism: {committee.drawMechanism === "bidding" ? "Bidding" : "Lucky Draw"}</span>
-            </div>
-          )}
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5" />{committee.totalDurationMonths} months</span>
+          {!isSolo && <span className="flex items-center gap-1"><Award className="h-3.5 w-3.5" />{committee.drawMechanism === "bidding" ? "Bidding" : "Lucky draw"}</span>}
         </div>
       </CardContent>
 
-      <CardFooter className="pt-2 border-t border-border/40 flex items-center justify-between gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={copyPublicLink}
-          className="gap-1.5 text-xs h-8"
-          title="Share Public Link (No Login Needed)"
-        >
-          {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
-          {copied ? "Copied Link!" : "Share Link"}
+      <CardFooter className="flex items-center justify-between gap-2 border-t border-border/60 pt-4">
+        <Button variant="outline" size="sm" onClick={copyPublicLink}>
+          {copied ? <Check className="h-4 w-4 text-chart-3" /> : <Copy className="h-4 w-4" />}
+          {copied ? "Copied" : "Share"}
         </Button>
-
-        <Link href={`/dashboard/committees/${committee.id}`}>
-          <Button size="sm" className="gap-1 text-xs h-8 bg-primary hover:bg-primary/90">
-            View Details
-            <ExternalLink className="h-3.5 w-3.5 ml-0.5" />
-          </Button>
-        </Link>
+        <Button size="sm" asChild>
+          <Link href={`/dashboard/committees/${committee.id}`}>
+            View details <ExternalLink className="h-4 w-4" />
+          </Link>
+        </Button>
       </CardFooter>
     </Card>
-  )
+  );
 }

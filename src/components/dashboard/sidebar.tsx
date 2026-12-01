@@ -1,167 +1,223 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
-  LayoutDashboard,
-  FolderOpen,
-  DollarSign,
-  Target,
-  BookOpen,
   BarChart3,
-  Settings,
-  Menu,
-  X,
-  Check,
+  BookOpen,
+  BookUser,
   Box,
-  DotSquareIcon,
-  Users,
+  CalendarCheck,
+  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
+  DollarSign,
+  Flag,
+  FolderOpen,
   Gift,
+  LayoutDashboard,
+  Menu,
+  Settings,
+  StickyNote,
+  Target,
+  Users,
+  Wrench,
+  X,
+  FileStack,
 } from "lucide-react";
 
 const navigation = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { name: "Today", href: "/dashboard/today", icon: CalendarCheck },
   { name: "Projects", href: "/dashboard/projects", icon: FolderOpen },
   { name: "Finances", href: "/dashboard/finances", icon: DollarSign },
   { name: "Committees", href: "/dashboard/committees", icon: Users },
   { name: "Habits", href: "/dashboard/habits", icon: Target },
+  { name: "Goals", href: "/dashboard/goals", icon: Flag },
   { name: "Learning", href: "/dashboard/learning", icon: BookOpen },
-  { name: "Task Planner", href: "/dashboard/daily-tasks", icon: Check },
+  { name: "Task Planner", href: "/dashboard/daily-tasks", icon: CheckSquare },
   { name: "Doubt Box", href: "/dashboard/doubt", icon: Box },
+  { name: "Notes", href: "/dashboard/notes", icon: StickyNote },
+  { name: "Contacts", href: "/dashboard/contacts", icon: BookUser },
+  { name: "Maintenance", href: "/dashboard/maintenance", icon: Wrench },
   { name: "Lucky Draw", href: "/dashboard/lucky-draw", icon: Gift },
-  { name: "Templates", href: "/dashboard/templates", icon: DotSquareIcon },
+  { name: "Templates", href: "/dashboard/templates", icon: FileStack },
   { name: "Reports", href: "/dashboard/reports", icon: BarChart3 },
 ];
+
+function isNavActive(pathname: string, href: string) {
+  if (href === "/dashboard") return pathname === href;
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
 
-  // Close mobile sidebar on route change
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
 
-  // Handle escape key to close mobile sidebar
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setMobileOpen(false);
-      }
+      if (e.key === "Escape") setMobileOpen(false);
     };
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
   }, []);
 
-  // Prevent body scroll when mobile sidebar is open
   useEffect(() => {
-    if (mobileOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "unset";
-    }
+    document.body.style.overflow = mobileOpen ? "hidden" : "";
     return () => {
-      document.body.style.overflow = "unset";
+      document.body.style.overflow = "";
     };
   }, [mobileOpen]);
 
+  const NavLinks = ({ onNavigate }: { onNavigate?: () => void }) => (
+    <nav className="space-y-1" aria-label="Main navigation">
+      {navigation.map((item) => {
+        const active = isNavActive(pathname, item.href);
+        const Icon = item.icon;
+        return (
+          <Link
+            key={item.name}
+            href={item.href}
+            onClick={onNavigate}
+            title={collapsed ? item.name : undefined}
+            className={cn(
+              "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              active
+                ? "bg-primary/10 text-primary"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              collapsed && "justify-center px-2"
+            )}
+          >
+            <Icon
+              className={cn(
+                "h-4 w-4 shrink-0 transition-colors",
+                active ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
+              )}
+            />
+            {!collapsed && <span className="truncate">{item.name}</span>}
+            {collapsed && <span className="sr-only">{item.name}</span>}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+
   return (
     <>
-      {/* --- Desktop Sidebar --- */}
       <aside
         className={cn(
-          "hidden md:flex md:flex-col h-screen transition-all duration-300 sticky top-0",
-          collapsed ? "w-16" : "w-64",
-          "bg-sidebar border-r border-sidebar-border shrink-0"
+          "sticky top-0 hidden h-screen shrink-0 border-r border-sidebar-border bg-sidebar md:flex md:flex-col",
+          "transition-[width] duration-200 ease-out",
+          collapsed ? "w-[4.5rem]" : "w-64"
         )}
       >
-        {/* Top: logo + collapse btn */}
-        <div className="flex items-center h-16 border-b border-sidebar-border px-4 shrink-0">
-          <span className={cn(
-            "font-semibold transition-all duration-300",
-            collapsed ? "opacity-0 w-0 overflow-hidden" : "opacity-100"
-          )}>
-            PMS
-          </span>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn(
-              "ml-auto hidden md:inline-flex",
-              collapsed && "mx-auto"
+        <div
+          className={cn(
+            "flex h-16 shrink-0 items-center border-b border-sidebar-border px-4",
+            collapsed ? "justify-center px-2" : "justify-between"
+          )}
+        >
+          <Link href="/dashboard" className="flex items-center gap-2 overflow-hidden">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <LayoutDashboard className="h-4 w-4" />
+            </div>
+            {!collapsed && (
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold tracking-tight text-sidebar-foreground">
+                  Personal OS
+                </p>
+                <p className="truncate text-[11px] text-muted-foreground">Management system</p>
+              </div>
             )}
-            onClick={() => setCollapsed(!collapsed)}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {collapsed ? <Menu className="h-4 w-4" /> : <X className="h-4 w-4" />}
-          </Button>
+          </Link>
+          {!collapsed && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8 shrink-0 text-muted-foreground"
+              onClick={() => setCollapsed(true)}
+              aria-label="Collapse sidebar"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+          )}
         </div>
 
-        {/* Nav */}
-        <ScrollArea className="flex-1 px-2 py-4">
-          <nav className="space-y-1" aria-label="Main navigation">
-            {navigation.map((item) => {
-              let isActive = false;
-              if (item.name === "Dashboard") {
-                isActive = pathname === item.href;
-              } else {
-                isActive = pathname.startsWith(item.href);
-              }
+        {collapsed && (
+          <div className="flex justify-center border-b border-sidebar-border px-2 py-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8 text-muted-foreground"
+              onClick={() => setCollapsed(false)}
+              aria-label="Expand sidebar"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        )}
 
-              return (
-                <Link
-                  key={item.name}
-                  href={item.href}
-                  className={cn(
-                    "block",
-                    collapsed && "flex justify-center"
-                  )}
-                >
-                  <Button
-                    variant={isActive ? "secondary" : "ghost"}
-                    className={cn(
-                      "w-full justify-start gap-3 transition-all",
-                      collapsed && "justify-center px-2 w-auto"
-                    )}
-                    size={collapsed ? "icon" : "default"}
-                  >
-                    <item.icon className="h-4 w-4 shrink-0" />
-                    {!collapsed && <span>{item.name}</span>}
-                    {collapsed && <span className="sr-only">{item.name}</span>}
-                  </Button>
-                </Link>
-              );
-            })}
-          </nav>
+        <ScrollArea className="flex-1 px-3 py-4">
+          <NavLinks />
         </ScrollArea>
+
+        <div className={cn("border-t border-sidebar-border p-3", collapsed && "px-2")}>
+          <Link
+            href="/dashboard/settings"
+            title={collapsed ? "Settings" : undefined}
+            className={cn(
+              "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              isNavActive(pathname, "/dashboard/settings") && "bg-primary/10 text-primary",
+              collapsed && "justify-center px-2"
+            )}
+          >
+            <Settings className="h-4 w-4 shrink-0" />
+            {!collapsed && <span>Settings</span>}
+            {collapsed && <span className="sr-only">Settings</span>}
+          </Link>
+        </div>
       </aside>
 
-      {/* --- Mobile Sidebar Drawer --- */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden"
+          className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px] md:hidden"
           onClick={() => setMobileOpen(false)}
           aria-hidden="true"
         />
       )}
+
       <aside
         className={cn(
-          "fixed top-0 left-0 z-50 h-full w-64 bg-sidebar border-r border-sidebar-border transform transition-transform duration-300 ease-in-out md:hidden",
+          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-sidebar-border bg-sidebar transition-transform duration-200 ease-out md:hidden",
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         )}
         aria-label="Mobile navigation"
       >
-        <div className="flex items-center h-16 border-b border-sidebar-border px-4 shrink-0">
-          <span className="font-semibold">PMS</span>
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border px-4">
+          <Link href="/dashboard" className="flex items-center gap-2" onClick={() => setMobileOpen(false)}>
+            <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <LayoutDashboard className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold tracking-tight text-sidebar-foreground">Personal OS</p>
+              <p className="text-[11px] text-muted-foreground">Management system</p>
+            </div>
+          </Link>
           <Button
             variant="ghost"
             size="icon"
-            className="ml-auto"
+            className="size-8 text-muted-foreground"
             onClick={() => setMobileOpen(false)}
             aria-label="Close menu"
           >
@@ -169,43 +225,68 @@ export function Sidebar() {
           </Button>
         </div>
 
-        <ScrollArea className="flex-1 px-2 py-4">
-          <nav className="space-y-1">
-            {navigation.map((item) => {
-              let isActive = false;
-              if (item.name === "Dashboard") {
-                isActive = pathname === item.href;
-              } else {
-                isActive = pathname.startsWith(item.href);
-              }
-
-              return (
-                <Link key={item.name} href={item.href}>
-                  <Button
-                    variant={isActive ? "secondary" : "ghost"}
-                    className="w-full justify-start gap-3"
-                    onClick={() => setMobileOpen(false)}
-                  >
-                    <item.icon className="h-4 w-4 shrink-0" />
-                    <span>{item.name}</span>
-                  </Button>
-                </Link>
-              );
-            })}
-          </nav>
+        <ScrollArea className="flex-1 px-3 py-4">
+          <NavLinks onNavigate={() => setMobileOpen(false)} />
         </ScrollArea>
+
+        <div className="border-t border-sidebar-border p-3">
+          <Link
+            href="/dashboard/settings"
+            onClick={() => setMobileOpen(false)}
+            className={cn(
+              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+              isNavActive(pathname, "/dashboard/settings") && "bg-primary/10 text-primary"
+            )}
+          >
+            <Settings className="h-4 w-4 shrink-0" />
+            <span>Settings</span>
+          </Link>
+        </div>
       </aside>
 
-      {/* Mobile menu button - hides on desktop */}
-      <Button
-        variant="outline"
-        size="icon"
-        className="fixed right-4 bottom-4 z-40 md:hidden shadow-lg bg-background border-2"
-        onClick={() => setMobileOpen((prev) => !prev)}
-        aria-label="Open menu"
+      <nav
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 md:hidden"
+        aria-label="Mobile bottom navigation"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <Menu className="h-5 w-5" />
-      </Button>
+        <div className="grid h-16 grid-cols-5 items-center px-2">
+          {[
+            { name: "Home", href: "/dashboard", icon: LayoutDashboard },
+            { name: "Today", href: "/dashboard/today", icon: CalendarCheck },
+            { name: "Tasks", href: "/dashboard/daily-tasks", icon: CheckSquare },
+            { name: "Finance", href: "/dashboard/finances", icon: DollarSign },
+          ].map((item) => {
+            const active = isNavActive(pathname, item.href);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "flex flex-col items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-medium transition-colors",
+                  active ? "text-primary" : "text-muted-foreground"
+                )}
+              >
+                <Icon className={cn("h-5 w-5", active && "text-primary")} />
+                <span>{item.name}</span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            className={cn(
+              "flex flex-col items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-medium transition-colors",
+              mobileOpen ? "text-primary" : "text-muted-foreground"
+            )}
+            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileOpen}
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            <span>More</span>
+          </button>
+        </div>
+      </nav>
     </>
   );
 }

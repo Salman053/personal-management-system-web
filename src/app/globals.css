@@ -628,12 +628,15 @@
   html {
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
     @apply bg-background text-foreground;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    min-height: 100dvh;
   }
 
   ::selection {
@@ -643,7 +646,10 @@
   h1,
   h2,
   h3,
-  h4,
+  h4 {
+    @apply tracking-tight text-balance;
+  }
+
   h5,
   h6 {
     @apply tracking-tight;
@@ -678,30 +684,23 @@
    Utilities
    ============================================================ */
 @layer utilities {
-  .gradient-primary {
-    background-image: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
-  }
-
-  .gradient-success {
-    background-image: linear-gradient(135deg, var(--success) 0%, #059669 100%);
-  }
-
-  .gradient-warning {
-    background-image: linear-gradient(135deg, var(--warning) 0%, #d97706 100%);
-  }
-
   .app-backdrop {
     background-color: var(--background);
     background-image: radial-gradient(
-      60rem 40rem at 15% -10%,
-      color-mix(in oklab, var(--primary) 8%, transparent),
-      transparent
+      70rem 36rem at 10% -8%,
+      color-mix(in oklab, var(--primary) 5%, transparent),
+      transparent 70%
     );
   }
 
-  .glass {
-    background-color: color-mix(in oklab, var(--card) 82%, transparent);
-    backdrop-filter: blur(12px);
+  .gradient-primary {
+    background-image: linear-gradient(135deg, var(--primary) 0%, color-mix(in oklab, var(--primary) 72%, var(--accent)) 100%);
+    color: var(--primary-foreground);
+  }
+
+  .surface-panel {
+    background-color: color-mix(in oklab, var(--card) 94%, transparent);
+    backdrop-filter: blur(8px);
   }
 
   .no-scrollbar::-webkit-scrollbar {

@@ -88,15 +88,17 @@ export default function CommitteeDetailPage({ params }: { params: Promise<{ id: 
 
   if (!committee) {
     return (
-      <div className="mx-auto text-center space-y-4 px-4 py-12">
-        <h2 className="text-2xl font-bold">Committee Not Found</h2>
-        <p className="text-muted-foreground">The requested committee does not exist or was deleted.</p>
-        <Link href="/dashboard/committees">
-          <Button variant="outline" className="gap-2">
-            <ArrowLeft className="h-4 w-4" /> Return to Committees
-          </Button>
-        </Link>
-      </div>
+      <Card className="border-border/70 shadow-none">
+        <CardContent className="flex flex-col items-center justify-center gap-3 py-14 text-center">
+          <h2 className="text-lg font-semibold">Committee not found</h2>
+          <p className="text-sm text-muted-foreground">The requested committee does not exist or was deleted.</p>
+          <Link href="/dashboard/committees">
+            <Button variant="outline">
+              <ArrowLeft className="h-4 w-4" /> Back to committees
+            </Button>
+          </Link>
+        </CardContent>
+      </Card>
     )
   }
 
@@ -294,62 +296,42 @@ export default function CommitteeDetailPage({ params }: { params: Promise<{ id: 
     : null
 
   return (
-    <div className="container max-w-7xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-3 sm:py-4 md:py-6 lg:py-8 space-y-3 sm:space-y-4 md:space-y-6">
-      {/* Top Navigation - Mobile friendly */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
-        <Link href="/dashboard/committees" className="w-full sm:w-auto">
-          <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground hover:text-foreground w-full sm:w-auto justify-center sm:justify-start">
-            <ArrowLeft className="h-4 w-4" /> Back to Committees
-          </Button>
-        </Link>
-
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={copyShareLink}
-          className="gap-1.5 text-xs w-full sm:w-auto justify-center"
-        >
-          {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Share2 className="h-3.5 w-3.5" />}
-          {copiedLink ? "Copied!" : "Share Public Link"}
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Button variant="ghost" size="sm" className="-ml-2 w-fit text-muted-foreground" onClick={() => router.push("/dashboard/committees")}>
+          <ArrowLeft className="h-4 w-4" /> Back to committees
+        </Button>
+        <Button variant="outline" size="sm" onClick={copyShareLink}>
+          {copiedLink ? <Check className="h-4 w-4 text-chart-3" /> : <Share2 className="h-4 w-4" />}
+          {copiedLink ? "Copied" : "Share public link"}
         </Button>
       </div>
 
-      {/* Header Banner - Mobile optimized */}
-      <Card className="bg-gradient-to-r from-indigo-900/40 via-background to-purple-900/30 border-indigo-500/30 shadow-lg">
-        <CardContent className="p-4 sm:p-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-2">
+      <Card className="border-border/70 shadow-none">
+        <CardContent className="p-5 sm:p-6">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge className={isSolo ? "bg-emerald-600" : "bg-indigo-600"}>
-                  {isSolo ? <User className="h-3 w-3 mr-1" /> : <Users className="h-3 w-3 mr-1" />}
+                <Badge variant={isSolo ? "secondary" : "default"} className="gap-1">
+                  {isSolo ? <User className="h-3 w-3" /> : <Users className="h-3 w-3" />}
                   {isSolo ? "Solo" : "Group"}
                 </Badge>
                 <Badge variant="outline" className="capitalize">{committee.status}</Badge>
               </div>
-
-              <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-foreground break-words">
-                {committee.name}
-              </h1>
-              {committee.description && (
-                <p className="text-muted-foreground text-xs sm:text-sm max-w-2xl break-words">
-                  {committee.description}
-                </p>
-              )}
+              <div>
+                <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{committee.name}</h1>
+                {committee.description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{committee.description}</p>}
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
-              <div className="flex-1 sm:flex-none p-3 rounded-xl bg-card border border-border text-center sm:text-right min-w-[100px] sm:min-w-[130px]">
-                <span className="text-[10px] sm:text-xs text-muted-foreground block font-medium">Monthly</span>
-                <span className="text-base sm:text-xl font-bold text-foreground">
-                  {committee.currency} {committee.monthlyContribution.toLocaleString()}
-                </span>
+            <div className="grid grid-cols-2 gap-3 sm:w-auto">
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+                <p className="text-xs text-muted-foreground">Monthly</p>
+                <p className="mt-1 text-lg font-semibold tabular-nums">{committee.currency} {committee.monthlyContribution.toLocaleString()}</p>
               </div>
-
-              <div className="flex-1 sm:flex-none p-3 rounded-xl bg-primary/10 border border-primary/20 text-center sm:text-right min-w-[110px] sm:min-w-[150px]">
-                <span className="text-[10px] sm:text-xs text-primary font-semibold block">Total Pool</span>
-                <span className="text-lg sm:text-2xl font-black text-primary">
-                  {committee.currency} {totalLumpSum.toLocaleString()}
-                </span>
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+                <p className="text-xs text-muted-foreground">Total pool</p>
+                <p className="mt-1 text-lg font-semibold tabular-nums">{committee.currency} {totalLumpSum.toLocaleString()}</p>
               </div>
             </div>
           </div>
@@ -501,14 +483,14 @@ export default function CommitteeDetailPage({ params }: { params: Promise<{ id: 
                 const payout = payouts.find((p) => p.monthNumber === mNum)
 
                 return (
-                  <Card key={mNum} className={`border transition-all ${payout ? "border-amber-500/40 bg-amber-500/5" : "border-border"}`}>
+                  <Card key={mNum} className={`border shadow-none transition-colors ${payout ? "border-chart-4/30 bg-chart-4/5" : "border-border/70"}`}>
                     <CardHeader className="pb-2 px-4 pt-4 sm:px-6 sm:pt-6">
                       <div className="flex flex-wrap justify-between items-center gap-2">
                         <Badge variant="outline" className="text-xs">Month {mNum}</Badge>
-                        {payout && <Badge className="bg-amber-500 text-slate-950 font-bold text-[10px] sm:text-xs">PAID</Badge>}
+                        {payout && <Badge variant="secondary" className="text-[10px] sm:text-xs">Paid</Badge>}
                       </div>
-                      <CardTitle className="text-base sm:text-lg font-bold mt-1 break-words">
-                        {payout ? payout.recipientName : "No Winner"}
+                      <CardTitle className="text-base sm:text-lg font-semibold mt-1 break-words">
+                        {payout ? payout.recipientName : "Awaiting payout"}
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="px-4 pb-4 sm:px-6 sm:pb-6 space-y-3 text-sm">
@@ -521,7 +503,7 @@ export default function CommitteeDetailPage({ params }: { params: Promise<{ id: 
                             </span>
                           </div>
                           {payout.commissionBidded ? (
-                            <div className="flex flex-wrap justify-between text-amber-600 dark:text-amber-400">
+                            <div className="flex flex-wrap justify-between text-chart-4">
                               <span>Discount:</span>
                               <span>{committee.currency} {payout.commissionBidded.toLocaleString()}</span>
                             </div>
@@ -535,10 +517,10 @@ export default function CommitteeDetailPage({ params }: { params: Promise<{ id: 
                         <div className="flex flex-col gap-2 pt-2">
                           <Button
                             size="sm"
-                            className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold gap-1.5 text-xs sm:text-sm"
+                            className="gap-1.5 text-xs sm:text-sm"
                             onClick={() => handleOpenLuckyDraw(mNum)}
                           >
-                            <Gift className="h-4 w-4" /> Lucky Draw
+                            <Gift className="h-4 w-4" /> Lucky draw
                           </Button>
                           <Button
                             size="sm"

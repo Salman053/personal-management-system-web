@@ -1,29 +1,21 @@
-"use client"
+"use client";
 
-import { Flame } from "lucide-react"
+import { Flame } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface HabitStreakProps {
-  streak: {
-    current: number
-    longest: number
-  }
+  streak: { current: number; longest: number };
 }
 
 export function HabitStreak({ streak }: HabitStreakProps) {
-  const getColor = (streak: number) => {
-    if (streak === 0) return "text-gray-500"
-    if (streak < 7) return "text-orange-500"
-    if (streak < 30) return "text-blue-500"
-    return "text-purple-500"
-  }
-
+  const tone = streak.current === 0 ? "text-muted-foreground" : streak.current < 7 ? "text-chart-4" : streak.current < 30 ? "text-chart-2" : "text-chart-1";
   return (
-    <div className="flex items-center gap-2">
-      <Flame className={`h-4 w-4 ${getColor(streak.current)}`} />
-      <span className={`font-medium ${getColor(streak.current)}`}>
+    <div className="flex items-center gap-2 text-sm">
+      <Flame className={cn("h-4 w-4", tone)} />
+      <span className={cn("font-medium tabular-nums", tone)}>
         {streak.current} day{streak.current !== 1 ? "s" : ""} streak
       </span>
-      <span className="text-xs text-muted-foreground">(Longest {streak.longest})</span>
+      <span className="text-xs text-muted-foreground">(Best {streak.longest})</span>
     </div>
-  )
+  );
 }

@@ -1,25 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { ChevronDown, ChevronRight, BookOpen, Target, FileText, StickyNote, Check, ExternalLink, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import {
-  ChevronDown,
-  ChevronRight,
-  BookOpen,
-  Target,
-  FileText,
-  StickyNote,
-  Check,
-  ExternalLink,
-  Plus,
-} from "lucide-react";
+import { cn } from "@/lib/utils";
 import { LearningItem } from "@/types";
 import { ActionMenu } from "../ui/action-menu";
-import Loading from "@/app/dashboard/finances/loading";
 
 interface LearningTreeProps {
   items?: LearningItem[];
@@ -47,31 +36,32 @@ export function LearningTree({
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   if (loading) {
-    return <Loading />;
+    return (
+      <div className="flex min-h-[200px] items-center justify-center rounded-xl border border-dashed border-border/70 bg-card/40">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-muted border-t-primary" />
+      </div>
+    );
   }
+
   const toggle = (id: string) => {
     setExpanded((prev) => {
       const copy = new Set(prev);
-      copy.has(id) ? copy.delete(id) : copy.add(id);
+      if (copy.has(id)) copy.delete(id);
+      else copy.add(id);
       return copy;
     });
   };
 
-  const getChildren = (id: string) =>
-    items?.filter((item) => item.parentId === id) ?? [];
+  const getChildren = (id: string) => items?.filter((item) => item.parentId === id) ?? [];
 
   const getIcon = (type: string) => {
+    const cls = "h-4 w-4 text-muted-foreground";
     switch (type) {
-      case "roadmap":
-        return <BookOpen className="h-5 w-5 text-blue-500" />;
-      case "topic":
-        return <Target className="h-5 w-5 text-green-500" />;
-      case "subtopic":
-        return <FileText className="h-5 w-5 text-purple-500" />;
-      case "note":
-        return <StickyNote className="h-5 w-5 text-orange-500" />;
-      default:
-        return <FileText className="h-5 w-5" />;
+      case "roadmap": return <BookOpen className={cls} />;
+      case "topic": return <Target className={cls} />;
+      case "subtopic": return <FileText className={cls} />;
+      case "note": return <StickyNote className={cls} />;
+      default: return <FileText className={cls} />;
     }
   };
 
@@ -86,80 +76,45 @@ export function LearningTree({
     const hasChildren = children.length > 0;
     const open = expanded.has(item.id);
     const nextType = getNextType(item.type);
+    const progressValue = item.completed ? 100 : Number(item.progress ?? 0);
 
     return (
-      <motion.div
-        key={item.id}
-        layout
-        className={`relative mb-6 ${
-          level > 0 ? "ml-8 pl-6 border-l border-muted" : ""
-        }`}
-      >
-        <Card className="group shadow-md rounded-2xl border border-muted-foreground/10 hover:shadow-xl transition-all duration-300 bg-gradient-to-br from-white/90 to-gray-50 dark:from-gray-900/80 dark:to-gray-800">
-          <CardHeader className="pb-3">
-            <div className="flex items-start justify-between">
-              {/* Left Section */}
-              <div className="flex items-start gap-3 flex-1">
-                {hasChildren && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => toggle(item.id)}
-                    className="h-7 w-7 rounded-full hover:bg-accent"
-                  >
-                    {open ? (
-                      <ChevronDown className="h-4 w-4" />
-                    ) : (
-                      <ChevronRight className="h-4 w-4" />
-                    )}
+      <div key={item.id} className={cn(level > 0 && "ml-4 border-l border-border/60 pl-4 sm:ml-6 sm:pl-5")}>
+        <Card className="mb-3 border-border/70 shadow-none">
+          <CardHeader className="p-4 pb-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-start gap-2">
+                {hasChildren ? (
+                  <Button variant="ghost" size="icon" onClick={() => toggle(item.id)} className="mt-0.5 size-7 shrink-0" aria-label={open ? "Collapse" : "Expand"}>
+                    {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                   </Button>
+                ) : (
+                  <div className="size-7 shrink-0" />
                 )}
-
-                <div className="flex-1 space-y-2">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {getIcon(item.type)}
-                    <CardTitle className="text-lg font-semibold">
-                      {item.title}
-                    </CardTitle>
-                    <Badge variant="secondary" className="text-xs">
-                      {item.type}
-                    </Badge>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="flex size-7 items-center justify-center rounded-md bg-muted">{getIcon(item.type)}</span>
+                    <h3 className="text-sm font-semibold sm:text-base">{item.title}</h3>
+                    <Badge variant="secondary" className="capitalize text-[11px]">{item.type}</Badge>
                     {item.completed && (
-                      <Check className="h-4 w-4 text-green-600" />
+                      <Badge variant="outline" className="gap-1 text-[11px] text-chart-3">
+                        <Check className="h-3 w-3" /> Completed
+                      </Badge>
                     )}
                   </div>
-
-                  {item.description && (
-                    <p className="text-sm text-muted-foreground">
-                      {item.description}
-                    </p>
-                  )}
-
+                  {item.description && <p className="text-sm text-muted-foreground">{item.description}</p>}
                   {item.type !== "note" && (
-                    <div className="flex items-center gap-3 mt-2">
-                      <Progress
-                        value={item.completed ? 100 : (item.progress ?? 0)}
-                        className="h-2 flex-1 rounded-full"
-                      />
-                      <span className="text-xs font-medium w-12 text-right">
-                        {item.completed ? "100%" : `${item.progress ?? 0}%`}
-                      </span>
+                    <div className="flex items-center gap-3">
+                      <Progress value={progressValue} className="h-2 flex-1" />
+                      <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">{progressValue}%</span>
                     </div>
                   )}
-
-                  {/* Resources */}
                   {item.resources?.length ? (
-                    <div className="flex flex-wrap gap-2 mt-2">
+                    <div className="flex flex-wrap gap-2">
                       {item.resources.map((r, i) => (
-                        <Button
-                          key={i}
-                          size="sm"
-                          variant="outline"
-                          className="h-7 text-xs"
-                          onClick={() => window.open(r.url, "_blank")}
-                        >
-                          <ExternalLink className="h-3 w-3 mr-1" />
-                          Resource {i + 1}
+                        <Button key={i} size="sm" variant="outline" className="h-7 text-xs" onClick={() => window.open(r.url, "_blank", "noopener,noreferrer")}>
+                          <ExternalLink className="h-3 w-3" />
+                          {r.label || `Resource ${i + 1}`}
                         </Button>
                       ))}
                     </div>
@@ -167,62 +122,35 @@ export function LearningTree({
                 </div>
               </div>
 
-              {/* Inline Actions */}
-              <div className="opacity-0 group-hover:opacity-100 flex gap-2 transition">
+              <div className="flex shrink-0 items-center gap-1">
                 {item.type !== "note" && (
-                  <Button
-                    size="sm"
-                    variant={item.completed ? "default" : "outline"}
-                    onClick={() => onToggleCompletion(item.id, !item.completed)}
-                    className="rounded-full"
-                  >
-                    {item.completed ? "✓ Done" : "Complete"}
+                  <Button size="sm" variant={item.completed ? "secondary" : "outline"} onClick={() => onToggleCompletion(item.id, !item.completed)} className="hidden sm:inline-flex">
+                    {item.completed ? "Done" : "Complete"}
                   </Button>
                 )}
                 {item.type !== "note" && (
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => onCreateChild(nextType, item)}
-                  >
+                  <Button size="icon" variant="ghost" className="size-8" onClick={() => onCreateChild(nextType, item)} aria-label={`Add ${nextType}`}>
                     <Plus className="h-4 w-4" />
                   </Button>
                 )}
-
                 <ActionMenu item={item} onDelete={onDelete} onEdit={onEdit} />
               </div>
             </div>
-          </CardHeader>
-
-          {/* Animated Children */}
-          <AnimatePresence>
-            {hasChildren && open && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.25 }}
-              >
-                <CardContent className="pl-6">
-                  {children.map((child) => renderItem(child, level + 1))}
-                </CardContent>
-              </motion.div>
+            {item.type !== "note" && (
+              <div className="mt-3 sm:hidden">
+                <Button size="sm" variant={item.completed ? "secondary" : "outline"} onClick={() => onToggleCompletion(item.id, !item.completed)} className="w-full">
+                  {item.completed ? "Mark incomplete" : "Mark complete"}
+                </Button>
+              </div>
             )}
-          </AnimatePresence>
+          </CardHeader>
+          {hasChildren && open && <CardContent className="pt-0 pb-4">{children.map((child) => renderItem(child, level + 1))}</CardContent>}
         </Card>
-      </motion.div>
+      </div>
     );
   };
 
-  if (roadmaps?.length) {
-    return (
-      <div className="space-y-8">{roadmaps.map((r) => renderItem(r))}</div>
-    );
-  }
-
-  if (items?.length) {
-    return <div className="space-y-8">{items.map((r) => renderItem(r))}</div>;
-  }
-
-  return null;
+  const roots = roadmaps?.length ? roadmaps : items?.length ? items : [];
+  if (!roots.length) return null;
+  return <div className="space-y-1">{roots.map((r) => renderItem(r))}</div>;
 }

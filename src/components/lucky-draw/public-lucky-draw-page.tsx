@@ -6,7 +6,6 @@ import { motion, AnimatePresence } from "framer-motion"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { toast } from "sonner"
 import { luckyDrawService } from "@/services/lucky-draw"
 import type { LuckyDraw } from "@/types/lucky-draw"
@@ -17,26 +16,7 @@ import {
   setGuestName,
   registerIdentity,
 } from "@/lib/lucky-draw-guest"
-import {
-  Gift,
-  Ticket,
-  Sparkles,
-  PartyPopper,
-  ArrowRight,
-  Users,
-  ExternalLink,
-} from "lucide-react"
-
-const AVATAR_COLORS = [
-  "bg-pink-500",
-  "bg-purple-500",
-  "bg-indigo-500",
-  "bg-blue-500",
-  "bg-cyan-500",
-  "bg-emerald-500",
-  "bg-amber-500",
-  "bg-rose-500",
-]
+import { Gift } from "lucide-react"
 
 type Stage = "landing" | "enter-name" | "lobby"
 
@@ -50,6 +30,7 @@ export function PublicLuckyDrawPage() {
   const [loading, setLoading] = useState(false)
   const [joining, setJoining] = useState(false)
   const initialCode = useRef<string | null>(null)
+  const autoJoinAttempted = useRef(false)
 
   // Prefill code from ?join=CODE
   useEffect(() => {
@@ -166,11 +147,23 @@ export function PublicLuckyDrawPage() {
 
   // Auto-attempt direct link join once
   useEffect(() => {
-    if (initialCode.current) {
-      handleDirectLink()
-    }
+    const code = searchParams.get("join")
+    if (!code || autoJoinAttempted.current) return
+    autoJoinAttempted.current = true
+    initialCode.current = code
+    void handleDirectLink()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [searchParams])
+
+  // Real-time: keep lobby in sync with draw operations (joins, drawing, winner)
+  useEffect(() => {
+    if (stage !== "lobby" || !draw?.id) return
+    const unsub = luckyDrawService.listenDraw(draw.id, (next) => {
+      if (!next) return
+      setDraw(next)
+    })
+    return unsub
+  }, [stage, draw?.id])
 
   const guestId = getGuestId()
   const isAlreadyIn =
@@ -178,7 +171,7 @@ export function PublicLuckyDrawPage() {
 
   return (
     <div className="min-h-screen app-backdrop">
-      <div className="mx-auto max-w-3xl px-4 py-10 sm:py-16">
+      <div className="mx-auto max-w-5xl px-4 py-10 sm:py-16">
         {/* Auto-join: lobby view */}
         {stage === "lobby" && draw ? (
           <LuckyDrawLobby
@@ -189,51 +182,23 @@ export function PublicLuckyDrawPage() {
           />
         ) : (
           <>
-            {/* Hero */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-center space-y-4 mb-10"
-            >
-              <motion.div
-                animate={{ rotate: [0, -8, 8, -8, 0], scale: [1, 1.08, 1] }}
-                transition={{ duration: 1.2, repeat: Infinity, repeatDelay: 2 }}
-                className="mx-auto w-fit p-4 rounded-3xl bg-gradient-to-br from-primary/20 to-accent/20"
-              >
-                <Gift className="h-14 w-14 text-primary" />
-              </motion.div>
-              <h1 className="text-4xl sm:text-5xl font-black tracking-tight bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">
-                Lucky Draw
+            <div className="text-center space-y-4 mb-10">
+              <div className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-border/70 bg-card text-foreground">
+                <Gift className="h-7 w-7" />
+              </div>
+              <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-foreground">
+                Join a lucky draw
               </h1>
-              <p className="text-muted-foreground max-w-md mx-auto">
-                Enter the room code a friend shared, add your name, and take your
-                shot at winning. No account needed!
+              <p className="text-muted-foreground max-w-md mx-auto text-sm sm:text-base">
+                Enter the room code you received, add your name, and wait for the host to start the draw.
               </p>
 
-              {/* How it works */}
-              <div className="flex items-center justify-center gap-3 flex-wrap pt-2">
-                <Card className="bg-muted/50 border-none">
-                  <CardContent className="flex items-center gap-2 p-3">
-                    <Ticket className="h-4 w-4 text-primary" />
-                    <span className="text-sm font-medium">1. Get the code</span>
-                  </CardContent>
-                </Card>
-                <ArrowRight className="h-4 w-4 text-muted-foreground" />
-                <Card className="bg-muted/50 border-none">
-                  <CardContent className="flex items-center gap-2 p-3">
-                    <Users className="h-4 w-4 text-primary" />
-                    <span className="text-sm font-medium">2. Join the room</span>
-                  </CardContent>
-                </Card>
-                <ArrowRight className="h-4 w-4 text-muted-foreground" />
-                <Card className="bg-muted/50 border-none">
-                  <CardContent className="flex items-center gap-2 p-3">
-                    <PartyPopper className="h-4 w-4 text-primary" />
-                    <span className="text-sm font-medium">3. Win the draw!</span>
-                  </CardContent>
-                </Card>
+              <div className="flex items-center justify-center gap-2 flex-wrap pt-2 text-sm text-muted-foreground">
+                <span className="rounded-full border border-border/70 bg-card px-3 py-1">1. Enter code</span>
+                <span className="rounded-full border border-border/70 bg-card px-3 py-1">2. Join room</span>
+                <span className="rounded-full border border-border/70 bg-card px-3 py-1">3. Watch draw</span>
               </div>
-            </motion.div>
+            </div>
 
             <AnimatePresence mode="wait">
               {/* Step 1: Enter code */}
@@ -244,32 +209,24 @@ export function PublicLuckyDrawPage() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -20 }}
                 >
-                  <Card className="border-primary/30 shadow-xl">
-                    <CardContent className="p-8 text-center space-y-5">
-                      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-sm font-medium">
-                        <Sparkles className="h-3.5 w-3.5" />
-                        Got a code?
+                  <Card className="border-border/70 shadow-none">
+                    <CardContent className="p-6 sm:p-8 text-center space-y-5">
+                      <div>
+                        <p className="text-sm font-medium">Room code</p>
+                        <p className="text-sm text-muted-foreground">Enter the code shared by the host.</p>
                       </div>
-                      <form
-                        onSubmit={handleFindRoom}
-                        className="flex flex-col sm:flex-row gap-3"
-                      >
+                      <form onSubmit={handleFindRoom} className="flex flex-col sm:flex-row gap-3">
                         <Input
                           value={codeInput}
                           onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-                          placeholder="Enter code (e.g. 7F3QXK)"
-                          className="h-14 text-center uppercase font-mono text-xl tracking-[0.3em]"
+                          placeholder="e.g. 7F3QXK"
+                          className="h-11 text-center uppercase font-mono text-lg tracking-[0.25em]"
                           autoFocus
                         />
-                        <Button type="submit" size="lg" className="h-14 px-8 gap-2 gradient-primary">
-                          {loading ? "Finding room..." : "Join Room"}
-                          {!loading && <ArrowRight className="h-4 w-4" />}
+                        <Button type="submit" className="h-11 sm:px-6">
+                          {loading ? "Finding room..." : "Join room"}
                         </Button>
                       </form>
-                      <p className="text-sm text-muted-foreground">
-                        Tip: the link a friend sent you has the code built in — you
-                        can also just open it on any device.
-                      </p>
                     </CardContent>
                   </Card>
                 </motion.div>
@@ -283,62 +240,30 @@ export function PublicLuckyDrawPage() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -20 }}
                 >
-                  <Card className="border-primary/30 shadow-xl overflow-hidden">
-                    <div className="bg-gradient-to-r from-primary/15 via-accent/15 to-primary/15 px-8 py-5 border-b">
-                      <div className="flex items-center justify-center gap-3">
-                        <div className="p-2 rounded-lg bg-primary/10">
-                          <Ticket className="h-5 w-5 text-primary" />
-                        </div>
-                        <div className="text-center">
-                          <div className="text-xs uppercase tracking-widest text-muted-foreground">
-                            Joining room
-                          </div>
-                          <div className="font-mono font-black text-2xl tracking-[0.3em]">
-                            {inviteCode}
-                          </div>
-                        </div>
-                      </div>
+                  <Card className="border-border/70 shadow-none overflow-hidden">
+                    <div className="border-b border-border/60 px-6 py-4 text-center">
+                      <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">Joining room</p>
+                      <p className="font-mono text-xl font-semibold tracking-[0.25em]">{inviteCode}</p>
                     </div>
-                    <CardContent className="p-8 space-y-5">
+                    <CardContent className="p-6 sm:p-8 space-y-5">
                       <div className="text-center">
-                        <h2 className="text-xl font-bold">What&apos;s your name?</h2>
-                        <p className="text-sm text-muted-foreground mt-1">
-                          This is how everyone in the room will see you.
-                        </p>
+                        <h2 className="text-lg font-semibold">Your name</h2>
+                        <p className="text-sm text-muted-foreground mt-1">This is how other participants will see you.</p>
                       </div>
                       <form onSubmit={handleEnter} className="space-y-4">
                         <Input
                           value={nameInput}
                           onChange={(e) => setNameInput(e.target.value)}
                           placeholder="Your name"
-                          className="h-14 text-center text-lg"
+                          className="h-11 text-center"
                           autoFocus
                         />
-                        <Button
-                          type="submit"
-                          size="lg"
-                          className="w-full h-14 gap-2 gradient-primary"
-                          disabled={joining}
-                        >
-                          {joining ? (
-                            <>
-                              <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-current" />
-                              Joining...
-                            </>
-                          ) : (
-                            <>
-                              <PartyPopper className="h-5 w-5" />
-                              Join & Win!
-                            </>
-                          )}
+                        <Button type="submit" className="w-full h-11" disabled={joining}>
+                          {joining ? "Joining..." : "Join room"}
                         </Button>
                       </form>
                       {draw && isAlreadyIn && (
-                        <p className="text-center text-sm text-muted-foreground">
-                          <ExternalLink className="h-3.5 w-3.5 inline mr-1" />
-                          You&apos;re already in this room — entering again won&apos;t
-                          duplicate you.
-                        </p>
+                        <p className="text-center text-sm text-muted-foreground">You’re already in this room.</p>
                       )}
                     </CardContent>
                   </Card>

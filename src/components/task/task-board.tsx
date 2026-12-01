@@ -1,21 +1,15 @@
 "use client";
 
 import { DragDropContext, Droppable } from "@hello-pangea/dnd";
-import { useState, useEffect } from "react";
-import { db } from "@/lib/firebase"; // your Firebase config
-import {
-  collection,
-  updateDoc,
-  doc,
-  deleteDoc,
-  addDoc,
-} from "firebase/firestore";
+import { useState } from "react";
+import { db } from "@/lib/firebase";
+import { collection, updateDoc, doc, deleteDoc, addDoc } from "firebase/firestore";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { useMainContext } from "@/contexts/app-context";
+import { Button } from "@/components/ui/button";
 import TaskColumn from "./task-column";
 import TaskDialog from "./task-dialog";
-import { Button } from "../ui/button";
-import { cn } from "@/lib/utils";
-import { toast } from "sonner";
-import { useMainContext } from "@/contexts/app-context";
 
 export type ProjectTask = {
   id: string;
@@ -28,33 +22,21 @@ export type ProjectTask = {
   projectId: string;
 };
 
-const STATUSES = ["active", "review", "paused", "completed"];
+const STATUSES: ProjectTask["status"][] = ["active", "review", "paused", "completed"];
 
-export default function TaskBoard({
-  projectId,
-  userId,
-}: {
-  projectId: string;
-  userId: string;
-}) {
+export default function TaskBoard({ projectId, userId }: { projectId: string; userId: string }) {
   const { projectTasks }: { projectTasks: ProjectTask[] } = useMainContext();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<ProjectTask | null>(null);
-  // 🔹 Fetch tasks from Firestore
 
-  // 🔹 Handle Drag End
   const handleDragEnd = async (result: any) => {
     const { destination, source, draggableId } = result;
     if (!destination || destination.droppableId === source.droppableId) return;
-
-    // Update task status in Firestore
-    const taskRef = doc(db, "tasks", draggableId);
-    await updateDoc(taskRef, {
+    await updateDoc(doc(db, "tasks", draggableId), {
       status: destination.droppableId,
       updatedAt: new Date(),
-    }).then(() => {
-      toast.success(`Task status updated to ${destination.droppableId}`);
     });
+    toast.success(`Task moved to ${destination.droppableId}`);
   };
 
   const handleDeleteTask = async (id: string) => {
@@ -62,41 +44,37 @@ export default function TaskBoard({
   };
 
   const STATUS_THEME: Record<ProjectTask["status"], string> = {
-    active:
-      "border-blue-200 bg-blue-200 dark:border-blue-700 dark:bg-blue-900/20",
-    review:
-      "border-purple-200 bg-purple-200 dark:border-purple-700 dark:bg-purple-900/20",
-    paused:
-      "border-amber-200 bg-amber-200 dark:border-amber-700 dark:bg-amber-900/20",
-    completed:
-      "border-green-200 bg-green-200 dark:border-green-700 dark:bg-green-900/20",
+    active: "border-chart-2/20 bg-chart-2/5",
+    review: "border-chart-4/20 bg-chart-4/5",
+    paused: "border-muted-foreground/20 bg-muted/30",
+    completed: "border-chart-3/20 bg-chart-3/5",
   };
 
+  const projectScopedTasks = projectTasks.filter((t) => t.projectId === projectId);
+
   return (
-    <div className="p-4">
-      <div className="flex justify-between mb-4">
-        <h2 className="text-lg font-semibold">Task Management</h2>
-        <Button onClick={() => setIsDialogOpen(true)}>+ Add Task</Button>
+    <div className="space-y-4 rounded-xl border border-border/70 bg-card p-4 sm:p-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-base font-semibold">Tasks</h2>
+          <p className="text-sm text-muted-foreground">Track work across active, review, paused, and completed.</p>
+        </div>
+        <Button onClick={() => setIsDialogOpen(true)}>Add task</Button>
       </div>
 
       <DragDropContext onDragEnd={handleDragEnd}>
-        <div className="flex overflow-x-auto gap-4 pb-4 snap-x md:grid md:grid-cols-4 md:overflow-visible md:pb-0 md:snap-none">
+        <div className="flex gap-4 overflow-x-auto pb-2 md:grid md:grid-cols-4 md:overflow-visible">
           {STATUSES.map((status) => (
             <Droppable droppableId={status} key={status}>
               {(provided) => (
                 <div
                   {...provided.droppableProps}
                   ref={provided.innerRef}
-                  className={cn(
-                    "rounded-xl border p-3 min-h-[300px] min-w-[280px] w-full shrink-0 snap-start md:min-w-0 transition",
-                    STATUS_THEME[status as "active"]
-                  )}
+                  className={cn("min-h-[320px] min-w-[280px] rounded-lg border p-3 md:min-w-0", STATUS_THEME[status])}
                 >
                   <TaskColumn
                     status={status}
-                    tasks={projectTasks.filter(
-                      (t) => t.status === status && t.projectId === projectId
-                    )}
+                    tasks={projectScopedTasks.filter((t) => t.status === status)}
                     onEdit={(task) => {
                       setEditingTask(task);
                       setIsDialogOpen(true);
@@ -111,22 +89,18 @@ export default function TaskBoard({
         </div>
       </DragDropContext>
 
-      {/* Dialog for Add/Edit */}
       <TaskDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
         editingTask={editingTask}
         onSave={(taskData) => {
           if (taskData.id) {
-            // update Firestore
             updateDoc(doc(db, "tasks", taskData.id), taskData);
-            setEditingTask(null);
           } else {
-            // create Firestore
             addDoc(collection(db, "tasks"), {
               ...taskData,
-              projectId: projectId,
-              userId: userId,
+              projectId,
+              userId,
               createdAt: new Date(),
             });
           }

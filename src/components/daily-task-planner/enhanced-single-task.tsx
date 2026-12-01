@@ -1,641 +1,361 @@
 "use client";
-import { useParams, useRouter } from "next/navigation";
+
 import { useEffect, useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Plus,
-  Settings,
-  Calendar,
-  Search,
-  Filter,
-  MessageCircle,
-  Mail,
-  Share2,
-} from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import { Plus, Settings, Calendar, Search, Filter, MessageCircle, Mail, Share2, ArrowLeft } from "lucide-react";
+import { toast } from "sonner";
 import { useMainContext } from "@/contexts/app-context";
-import {
-  type SubTask,
-  type Task,
-  type NotificationContact,
-  predefinedContacts,
-} from "@/types";
+import { TaskService } from "@/services/daily-task-planner";
+import { NotificationService } from "@/services/notification-service";
+import { formatDate } from "@/lib/date-utility";
+import { type SubTask, type Task, type NotificationContact, predefinedContacts } from "@/types";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Progress } from "@/components/ui/progress";
 import { ActionMenu } from "@/components/ui/action-menu";
 import ConfirmDialog from "@/components/system/confirm-dialog";
-import { TaskService } from "@/services/daily-task-planner";
 import { EnhancedSubTaskDialog } from "./enhanced-sub-task-dialog";
 import { NotificationContactsDialog } from "./notification-contacts-dialog";
-import { toast } from "sonner";
-import { formatDate } from "@/lib/date-utility";
-import { Badge } from "../ui/badge";
-import { Input } from "../ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "../ui/table";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "../ui/dropdown-menu";
-import { Checkbox } from "../ui/checkbox";
-import { Progress } from "../ui/progress";
-import { NotificationService } from "@/services/notification-service";
 
 export default function EnhancedSingleTask() {
   const { taskId } = useParams();
   const router = useRouter();
   const { dailyTaskSubTask, dailyTasks } = useMainContext();
   const [selectedFor, setSelectedFor] = useState<string | null>(null);
-
-  // Find the current task
-  const currentTask = dailyTasks.find((t: Task) => t.id === taskId) as Task;
-
-  // Dialog states
   const [subTaskDialog, setSubTaskDialog] = useState(false);
   const [contactsDialog, setContactsDialog] = useState(false);
   const [deletingSubTask, setDeletingSubTask] = useState("");
   const [deletingDialogOpen, setDeleteModalOpen] = useState(false);
   const [editingSubtask, setEditingSubtask] = useState<SubTask | null>(null);
-  const [notificationContacts, setNotificationContacts] =
-    useState<NotificationContact[]>(predefinedContacts);
+  const [notificationContacts, setNotificationContacts] = useState<NotificationContact[]>(predefinedContacts);
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<
-    "all" | "completed" | "pending"
-  >("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "completed" | "pending">("all");
 
-  const handleSave = () => {
-    setEditingSubtask(null);
+  const currentTask = dailyTasks.find((t: Task) => t.id === taskId) as Task | undefined;
+
+  const taskSubtasks: SubTask[] = useMemo(
+    () => (dailyTaskSubTask || []).filter((s: SubTask) => s.taskId === taskId),
+    [dailyTaskSubTask, taskId]
+  );
+
+  const uniqueFors = useMemo(() => Array.from(new Set(taskSubtasks.map((s) => s.for).filter(Boolean))), [taskSubtasks]);
+
+  const filteredByFor = useMemo(() => {
+    const result = selectedFor ? taskSubtasks.filter((s) => s.for === selectedFor) : taskSubtasks;
+    return [...result].sort((a, b) => Number(a.isCompleted) - Number(b.isCompleted));
+  }, [taskSubtasks, selectedFor]);
+
+  const filteredSubtasks = useMemo(() => {
+    return filteredByFor.filter((subtask) => {
+      const q = searchQuery.toLowerCase();
+      const matchesSearch = !q || subtask.title.toLowerCase().includes(q) || subtask.description?.toLowerCase().includes(q);
+      const matchesStatus =
+        statusFilter === "all" ||
+        (statusFilter === "completed" && subtask.isCompleted) ||
+        (statusFilter === "pending" && !subtask.isCompleted);
+      return matchesSearch && matchesStatus;
+    });
+  }, [filteredByFor, searchQuery, statusFilter]);
+
+  const completedSubtasks = filteredByFor.filter((s) => s.isCompleted);
+  const pendingSubtasks = filteredByFor.filter((s) => !s.isCompleted);
+  const completionPercentage = filteredByFor.length > 0 ? Math.round((completedSubtasks.length / filteredByFor.length) * 100) : 0;
+
+  useEffect(() => {
+    if (currentTask?.id) {
+      TaskService.updateTaskStatus(currentTask.id, completionPercentage).catch((e) => toast.error(e.message));
+    }
+  }, [completionPercentage, currentTask?.id]);
+
+  if (!currentTask) {
+    return (
+      <Card className="border-border/70 shadow-none">
+        <CardContent className="flex flex-col items-center justify-center gap-3 py-14 text-center">
+          <p className="font-medium">Task not found</p>
+          <p className="text-sm text-muted-foreground">The task may have been deleted or the link is invalid.</p>
+          <Button variant="outline" onClick={() => router.push("/dashboard/daily-tasks")}>
+            <ArrowLeft className="h-4 w-4" />
+            Back to tasks
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const buildMessage = () => {
+    const header = `📌 *Task*: ${currentTask.title}\n${currentTask.description ? `📝 ${currentTask.description}\n` : ""}${selectedFor ? `👤 *For*: ${selectedFor}` : ""}`;
+    const subtaskLines = filteredByFor
+      .map((s, i) => `${i + 1}. ${s.isCompleted ? "✅" : "❌"} ${s.title}${s.description ? ` - ${s.description}` : ""}${s.for && !selectedFor ? ` (for: ${s.for})` : ""}`)
+      .join("\n");
+    const footer = `\n\n📊 *Summary*:\n• Total: ${filteredByFor.length}\n• Completed: ${completedSubtasks.length}\n• Pending: ${pendingSubtasks.length}\n• Progress: ${completionPercentage}%`;
+    return `${header}\n\n${subtaskLines}${footer}`;
+  };
+
+  const sendWhatsApp = async () => {
+    const phoneContacts = notificationContacts.filter((c) => c.phone?.trim());
+    if (phoneContacts.length === 0) {
+      toast.error("No WhatsApp contacts configured");
+      return;
+    }
+    try {
+      const message = buildMessage();
+      await Promise.all(phoneContacts.map((c) => NotificationService.sendWhatsAppMessage(c.phone!, message)));
+      toast.success(`WhatsApp sent to ${phoneContacts.length} contact(s)`);
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to send WhatsApp");
+    }
+  };
+
+  const sendEmail = async () => {
+    const emailContacts = notificationContacts.filter((c) => c.email?.trim());
+    if (emailContacts.length === 0) {
+      toast.error("No email contacts configured");
+      return;
+    }
+    const subject = `Task update: ${currentTask.title}${selectedFor ? ` (${selectedFor})` : ""}`;
+    const taskItems = filteredByFor.map((t) => `- ${t.title}: ${t.isCompleted ? "Completed" : "Pending"}`);
+    try {
+      await Promise.all(
+        emailContacts.map((contact) =>
+          NotificationService.sendEmail(contact.email!, subject, "Daily Task Progress", "Task progress update", taskItems)
+        )
+      );
+      toast.success(`Email sent to ${emailContacts.length} contact(s)`);
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to send email");
+    }
+  };
+
+  const shareExternal = async () => {
+    const message = buildMessage();
+    const title = `${currentTask.title}${selectedFor ? ` (${selectedFor})` : ""}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ text: message, title });
+        toast.success("Shared");
+      } else {
+        await navigator.clipboard.writeText(message);
+        toast.success("Task details copied to clipboard");
+      }
+    } catch {
+      toast.error("Could not share task details");
+    }
   };
 
   const handleDelete = async () => {
     try {
       await TaskService.deleteSubtask(deletingSubTask);
       setDeleteModalOpen(false);
+      setDeletingSubTask("");
       toast.success("Subtask deleted");
     } catch (e: any) {
-      toast.error(e.message);
+      toast.error(e?.message || "Failed to delete subtask");
     }
   };
-
-  // Filter subtasks belonging to this task
-  const taskSubtasks: SubTask[] = (dailyTaskSubTask || []).filter(
-    (s: SubTask) => s.taskId === taskId
-  );
-
-  // ✅ Get unique "for" values from subtasks
-  const uniqueFors = useMemo(() => {
-    const fors = taskSubtasks.map((s: SubTask) => s.for).filter(Boolean);
-    return Array.from(new Set(fors));
-  }, [taskSubtasks]);
-
-  // ✅ Filter subtasks by selected "for" and sort (pending first, completed last)
-  const filteredByFor = useMemo(() => {
-    let result = taskSubtasks;
-    if (selectedFor) {
-      result = result.filter((s) => s.for === selectedFor);
-    }
-    // Sort: pending first, completed last
-    return result.sort((a, b) => Number(a.isCompleted) - Number(b.isCompleted));
-  }, [taskSubtasks, selectedFor]);
-
-  // Apply search and status filters to the "for" filtered results
-  const filteredSubtasks = filteredByFor.filter((subtask) => {
-    const matchesSearch =
-      subtask.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      subtask.description.toLowerCase().includes(searchQuery.toLowerCase());
-
-    const matchesStatus =
-      statusFilter === "all" ||
-      (statusFilter === "completed" && subtask.isCompleted) ||
-      (statusFilter === "pending" && !subtask.isCompleted);
-
-    return matchesSearch && matchesStatus;
-  });
-
-  // ✅ Build message for sharing (based on filtered results)
-  const buildMessage = () => {
-    const header = `📌 *Task*: ${currentTask.title}\n${
-      currentTask.description ? `📝 ${currentTask.description}\n` : ""
-    }${selectedFor ? `👤 *For*: ${selectedFor}` : ""}`;
-
-    const subtaskLines = filteredByFor
-      .map(
-        (s, i) =>
-          `${i + 1}. ${s.isCompleted ? "✅" : "❌"} ${s.title}${
-            s.description ? ` - ${s.description}` : ""
-          }${s.for && !selectedFor ? ` (for: ${s.for})` : ""}`
-      )
-      .join("\n");
-
-    const completedCount = filteredByFor.filter((s) => s.isCompleted).length;
-    const pendingCount = filteredByFor.filter((s) => !s.isCompleted).length;
-
-    const footer = `\n\n📊 *Summary*:\n• Total: ${
-      filteredByFor.length
-    }\n• Completed: ${completedCount}\n• Pending: ${pendingCount}\n• Progress: ${
-      filteredByFor.length > 0
-        ? Math.round((completedCount / filteredByFor.length) * 100)
-        : 0
-    }%`;
-
-    return `${header}\n\n${subtaskLines}${footer}`;
-  };
-
-  // ✅ Notification handlers
-  const sendWhatsApp = async () => {
-    try {
-      const message = buildMessage();
-
-      // Send to all contacts with phone numbers
-      const phoneContacts = notificationContacts.filter((c) => c.phone?.trim());
-
-      if (phoneContacts.length === 0) {
-        toast.error("No WhatsApp contacts configured");
-        return;
-      }
-
-      for (const contact of phoneContacts) {
-        await NotificationService.sendWhatsAppMessage(contact.phone!, message)
-          .then(() => {
-            toast.success("Notification Send on Watsapp successfully");
-          })
-          .catch((e) => {
-            toast.error(e.message);
-          });
-      }
-    } catch (error: any) {
-      toast.error(`Failed to send WhatsApp: ${error.message}`);
-    }
-  };
-
-  const sendEmail = async () => {
-    // const message = buildMessage();
-    const subject = `Task Update: ${currentTask.title}${
-      selectedFor ? ` (for ${selectedFor})` : ""
-    }`;
-
-    const emailContacts = notificationContacts.filter((c) => c.email?.trim());
-    if (emailContacts.length === 0) {
-      toast.error("No email contacts configured");
-      return;
-    }
-
-    // Example: show subtasks in the list
-    const taskItems =
-      dailyTaskSubTask?.map(
-        (t: SubTask) =>
-          `- ${t.title}: ${t.isCompleted ? "Completed" : "Not Completed \n"}`
-      ) || [];
-
-    for (const contact of emailContacts) {
-      await NotificationService.sendEmail(
-        contact.email!,
-        subject,
-        "Daily Task Progress",
-        "These are the task",
-        taskItems // ✅ goes into <ul> in UniversalEmail
-      )
-        .then(() => {
-          toast.success(`Email sent to ${emailContacts.length} contact(s)`);
-        })
-        .catch((e) => {
-          toast.error(`Failed to send email: ${e.message}`);
-        });
-    }
-  };
-
-  const shareExternal = () => {
-    const message = buildMessage();
-    const title = `${currentTask.title}${
-      selectedFor ? ` (for ${selectedFor})` : ""
-    }`;
-
-    if (navigator.share) {
-      navigator
-        .share({
-          text: message,
-          title: title,
-        })
-        .then(() => {
-          toast.success("Shared successfully");
-        })
-        .catch((error) => {
-          toast.error("Failed to share");
-        });
-    } else {
-      // Fallback for browsers that don't support Web Share API
-      navigator.clipboard
-        .writeText(message)
-        .then(() => {
-          toast.success("Task details copied to clipboard");
-        })
-        .catch(() => {
-          toast.error("Failed to copy to clipboard");
-        });
-    }
-  };
-
-  const completedSubtasks = filteredByFor.filter((s) => s.isCompleted);
-  const pendingSubtasks = filteredByFor.filter((s) => !s.isCompleted);
-  const completionPercentage =
-    filteredByFor.length > 0
-      ? Math.round((completedSubtasks.length / filteredByFor.length) * 100)
-      : 0;
-
-  // Whenever percentage changes → update Firestore
-  useEffect(() => {
-    if (currentTask.id) {
-      TaskService.updateTaskStatus(currentTask.id, completionPercentage)
-        
-        .catch((e) => {
-          toast.error(e.message);
-        });
-    }
-  }, [completionPercentage, currentTask]);
-
-  if (!currentTask) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <h2 className="text-xl font-semibold mb-2">Task not found</h2>
-          <Button onClick={() => router.back()}>Go Back</Button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-col gap-4 border-b border-border/60 pb-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="space-y-3">
+          <Button variant="ghost" size="sm" className="-ml-2 w-fit text-muted-foreground" onClick={() => router.push("/dashboard/daily-tasks")}>
+            <ArrowLeft className="h-4 w-4" />
+            Back to tasks
+          </Button>
           <div>
-            <h1 className="text-2xl font-bold">{currentTask.title}</h1>
-            <p className="text-muted-foreground">
-              {currentTask.type} • For {currentTask.for}
-              {selectedFor && (
-                <Badge variant="outline" className="ml-2">
-                  Filtered: {selectedFor}
-                </Badge>
-              )}
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{currentTask.title}</h1>
+              <Badge variant={completionPercentage === 100 ? "default" : "outline"}>
+                {completionPercentage === 100 ? "Completed" : "In progress"}
+              </Badge>
+            </div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {currentTask.type} · {currentTask.for || "self"}
+              {currentTask.dueDate ? ` · Due ${formatDate(currentTask.dueDate)}` : ""}
             </p>
+            {currentTask.description && <p className="mt-2 max-w-3xl text-sm text-muted-foreground">{currentTask.description}</p>}
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* For Filter Dropdown */}
+        <div className="flex flex-wrap gap-2">
           {uniqueFors.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm">
-                  <Filter className="w-4 h-4 mr-2" />
-                  {selectedFor || "All"}
+                  <Filter className="h-4 w-4" />
+                  {selectedFor || "All people"}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Filter by person</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={() => setSelectedFor(null)}
-                  className={!selectedFor ? "bg-accent" : ""}
-                >
-                  All
-                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setSelectedFor(null)}>All</DropdownMenuItem>
                 {uniqueFors.map((forValue) => (
-                  <DropdownMenuItem
-                    key={forValue}
-                    onClick={() => setSelectedFor(forValue)}
-                    className={selectedFor === forValue ? "bg-accent" : ""}
-                  >
-                    {forValue}
-                  </DropdownMenuItem>
+                  <DropdownMenuItem key={forValue} onClick={() => setSelectedFor(forValue)}>{forValue}</DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setContactsDialog(true)}
-          >
-            <Settings className="w-4 h-4 mr-2" />
-            Notifications
+          <Button variant="outline" size="sm" onClick={() => setContactsDialog(true)}>
+            <Settings className="h-4 w-4" />
+            Contacts
           </Button>
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditingSubtask(null);
-              setSubTaskDialog(true);
-            }}
-          >
-            <Plus className="w-4 h-4 mr-2" />
-            Add Item
+          <Button size="sm" onClick={() => { setEditingSubtask(null); setSubTaskDialog(true); }}>
+            <Plus className="h-4 w-4" />
+            Add item
           </Button>
         </div>
       </div>
 
-      {/* ✅ Notification Buttons */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Share & Notifications</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              onClick={sendWhatsApp}
-              className="flex items-center gap-2"
-            >
-              <MessageCircle className="w-4 h-4" />
-              Send WhatsApp
-            </Button>
-            <Button
-              variant="outline"
-              onClick={sendEmail}
-              className="flex items-center gap-2"
-            >
-              <Mail className="w-4 h-4" />
-              Send Email
-            </Button>
-            <Button
-              variant="outline"
-              onClick={shareExternal}
-              className="flex items-center gap-2"
-            >
-              <Share2 className="w-4 h-4" />
-              Share External
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground mt-2">
-            {selectedFor
-              ? `Sharing ${filteredByFor.length} items for ${selectedFor}`
-              : `Sharing all ${taskSubtasks.length} items`}
-          </p>
-        </CardContent>
-      </Card>
-
-      {/* Task Details */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Task Details</CardTitle>
+      <div className="grid gap-4 xl:grid-cols-[1.7fr_1fr]">
+        <Card className="border-border/70 shadow-none">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base font-semibold">Progress</CardTitle>
+            <CardDescription>Track completion for {selectedFor ? selectedFor : "all subtasks"}.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {currentTask.description && (
-              <div>
-                <h3 className="text-sm font-medium mb-1">Description</h3>
-                <p className="text-sm text-muted-foreground">
-                  {currentTask.description}
-                </p>
+            <div className="space-y-2">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">{completionPercentage}% complete</span>
+                <span className="font-medium tabular-nums">{completedSubtasks.length}/{filteredByFor.length}</span>
               </div>
-            )}
-            <div className="grid grid-cols-2 gap-4">
-              {currentTask.dueDate && (
-                <div>
-                  <h3 className="text-sm font-medium mb-1">Due Date</h3>
-                  <div className="flex items-center gap-2 text-sm">
-                    <Calendar className="w-4 h-4" />
-                    {formatDate(currentTask.dueDate)}
-                  </div>
-                </div>
-              )}
-              <div>
-                <h3 className="text-sm font-medium mb-1">Status</h3>
-                <Badge
-                  variant={
-                    completionPercentage === 100 ? "default" : "secondary"
-                  }
-                >
-                  {completionPercentage === 100 ? "Completed" : "In Progress"}
-                </Badge>
+              <Progress value={completionPercentage} className="h-2" />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+                <p className="text-xs text-muted-foreground">Total</p>
+                <p className="mt-1 text-xl font-semibold tabular-nums">{filteredByFor.length}</p>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+                <p className="text-xs text-muted-foreground">Completed</p>
+                <p className="mt-1 text-xl font-semibold tabular-nums text-chart-3">{completedSubtasks.length}</p>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+                <p className="text-xs text-muted-foreground">Pending</p>
+                <p className="mt-1 text-xl font-semibold tabular-nums text-chart-4">{pendingSubtasks.length}</p>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* Progress Overview */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Progress</CardTitle>
+        <Card className="border-border/70 shadow-none">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base font-semibold">Share update</CardTitle>
+            <CardDescription>Send progress to configured contacts or share externally.</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <div className="flex justify-between text-sm">
-                  <span>{completionPercentage}% Complete</span>
-                  <span>
-                    {completedSubtasks.length}/{filteredByFor.length}
-                  </span>
-                </div>
-                <Progress value={completionPercentage} className="h-2" />
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div className="text-center p-3 bg-muted rounded-lg">
-                  <div className="text-2xl font-bold">
-                    {filteredByFor.length}
-                  </div>
-                  <p className="text-xs text-muted-foreground">Total</p>
-                </div>
-                <div className="text-center p-3 bg-green-50 rounded-lg dark:bg-green-950/30">
-                  <div className="text-2xl font-bold text-green-600">
-                    {completedSubtasks.length}
-                  </div>
-                  <p className="text-xs text-muted-foreground">Completed</p>
-                </div>
-                <div className="text-center p-3 bg-orange-50 rounded-lg dark:bg-orange-950/30">
-                  <div className="text-2xl font-bold text-orange-600">
-                    {pendingSubtasks.length}
-                  </div>
-                  <p className="text-xs text-muted-foreground">Pending</p>
-                </div>
-              </div>
+          <CardContent className="space-y-3">
+            <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-1">
+              <Button variant="outline" onClick={sendWhatsApp} className="justify-start">
+                <MessageCircle className="h-4 w-4" /> WhatsApp
+              </Button>
+              <Button variant="outline" onClick={sendEmail} className="justify-start">
+                <Mail className="h-4 w-4" /> Email
+              </Button>
+              <Button variant="outline" onClick={shareExternal} className="justify-start">
+                <Share2 className="h-4 w-4" /> Share/copy
+              </Button>
             </div>
+            <p className="text-xs text-muted-foreground">
+              {selectedFor ? `Sharing ${filteredByFor.length} items for ${selectedFor}.` : `Sharing all ${taskSubtasks.length} items.`}
+            </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Subtasks Table Section */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <CardTitle>
-              {currentTask.type === "Grocery" ? "Shopping List" : "Subtasks"}
-              <span className="text-sm font-normal text-muted-foreground ml-2">
-                ({filteredSubtasks.length} items)
-              </span>
-            </CardTitle>
-
-            <div className="flex gap-2">
+      <Card className="border-border/70 shadow-none">
+        <CardHeader className="pb-3">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <CardTitle className="text-base font-semibold">
+                {currentTask.type === "Grocery" ? "Shopping list" : "Subtasks"}
+              </CardTitle>
+              <CardDescription>{filteredSubtasks.length} of {taskSubtasks.length} items shown.</CardDescription>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
               <div className="relative">
-                <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search items..."
-                  className="pl-8 w-[180px]"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input placeholder="Search items..." className="pl-9 sm:w-[220px]" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
               </div>
-
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="flex gap-1">
+                  <Button variant="outline" size="default">
                     <Filter className="h-4 w-4" />
-                    Status
+                    {statusFilter === "all" ? "All status" : statusFilter === "completed" ? "Completed" : "Pending"}
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuLabel>Filter by status</DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => setStatusFilter("all")}
-                    className={statusFilter === "all" ? "bg-accent" : ""}
-                  >
-                    All items
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setStatusFilter("completed")}
-                    className={statusFilter === "completed" ? "bg-accent" : ""}
-                  >
-                    Completed
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setStatusFilter("pending")}
-                    className={statusFilter === "pending" ? "bg-accent" : ""}
-                  >
-                    Pending
-                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setStatusFilter("all")}>All</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setStatusFilter("completed")}>Completed</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setStatusFilter("pending")}>Pending</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
           </div>
         </CardHeader>
-
-        <CardContent className="p-4">
+        <CardContent className="p-0">
           {filteredSubtasks.length > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[50px]">Status</TableHead>
-                  <TableHead>Title</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead>For</TableHead>
-                  {currentTask.type !== "Grocery" && (
-                    <TableHead className="text-right">Actions</TableHead>
-                  )}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredSubtasks.map((subtask) => (
-                  <TableRow
-                    key={subtask.id}
-                    className={subtask.isCompleted ? "bg-muted/30" : ""}
-                  >
-                    <TableCell>
-                      <div className="flex items-center">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-[56px] pl-6">Done</TableHead>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead>For</TableHead>
+                    {currentTask.type !== "Grocery" && <TableHead className="w-[56px] pr-6"><span className="sr-only">Actions</span></TableHead>}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredSubtasks.map((subtask) => (
+                    <TableRow key={subtask.id} className={subtask.isCompleted ? "bg-muted/20" : ""}>
+                      <TableCell className="pl-6">
                         <Checkbox
                           checked={subtask.isCompleted}
-                          onCheckedChange={() =>
-                            TaskService.toggleSubtaskCompletion(
-                              subtask.id,
-                              subtask.isCompleted
-                            )
-                          }
-                          className="h-5 w-5 rounded-full cursor-pointer hover:scale-105"
-                        />
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="font-medium">{subtask.title}</div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="text-sm text-muted-foreground max-w-[300px] truncate">
-                        {subtask.description || "-"}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="text-sm">
-                        {subtask.for ? (
-                          <Badge variant="outline">{subtask.for}</Badge>
-                        ) : (
-                          "-"
-                        )}
-                      </div>
-                    </TableCell>
-                    {currentTask.type !== "Grocery" && (
-                      <TableCell className="text-right">
-                        <ActionMenu
-                          item={subtask}
-                          onDelete={(subtaskId) => {
-                            setDeletingSubTask(subtaskId);
-                            setDeleteModalOpen(true);
-                          }}
-                          onEdit={(subtask) => {
-                            setEditingSubtask(subtask);
-                            setSubTaskDialog(true);
-                          }}
+                          onCheckedChange={() => TaskService.toggleSubtaskCompletion(subtask.id, subtask.isCompleted)}
+                          aria-label={`Mark ${subtask.title} as ${subtask.isCompleted ? "pending" : "completed"}`}
                         />
                       </TableCell>
-                    )}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                      <TableCell className={`font-medium ${subtask.isCompleted ? "text-muted-foreground line-through" : ""}`}>{subtask.title}</TableCell>
+                      <TableCell className="max-w-[280px] truncate text-muted-foreground">{subtask.description || "—"}</TableCell>
+                      <TableCell>{subtask.for ? <Badge variant="outline">{subtask.for}</Badge> : <span className="text-muted-foreground">—</span>}</TableCell>
+                      {currentTask.type !== "Grocery" && (
+                        <TableCell className="pr-6">
+                          <ActionMenu
+                            item={subtask}
+                            onDelete={(subtaskId) => { setDeletingSubTask(subtaskId); setDeleteModalOpen(true); }}
+                            onEdit={(item) => { setEditingSubtask(item); setSubTaskDialog(true); }}
+                          />
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           ) : (
-            <div className="py-12 text-center">
-              <div className="text-muted-foreground mb-4">
-                {taskSubtasks.length === 0
-                  ? currentTask.type === "Grocery"
-                    ? "No items in your shopping list yet."
-                    : "No subtasks yet."
-                  : "No items match your search criteria."}
-              </div>
+            <div className="flex flex-col items-center justify-center gap-3 py-14 text-center">
+              <p className="font-medium text-foreground">
+                {taskSubtasks.length === 0 ? "No items yet" : "No items match your filters"}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {taskSubtasks.length === 0 ? "Add the first subtask to start tracking progress." : "Try changing search or status filter."}
+              </p>
               {taskSubtasks.length === 0 && (
-                <Button onClick={() => setSubTaskDialog(true)}>
-                  <Plus className="w-4 h-4 mr-2" />
-                  Add First Item
+                <Button variant="outline" onClick={() => setSubTaskDialog(true)}>
+                  <Plus className="h-4 w-4" /> Add first item
                 </Button>
               )}
             </div>
           )}
         </CardContent>
-
-        {taskSubtasks.length > 0 && (
-          <CardFooter className="flex justify-between border-t p-4">
-            <div className="text-xs text-muted-foreground">
-              Showing {filteredSubtasks.length} of {taskSubtasks.length} items
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setEditingSubtask(null);
-                setSubTaskDialog(true);
-              }}
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Add Item
-            </Button>
-          </CardFooter>
-        )}
       </Card>
 
-      {/* Dialogs */}
       <EnhancedSubTaskDialog
         open={subTaskDialog}
         onOpenChange={setSubTaskDialog}
@@ -644,7 +364,7 @@ export default function EnhancedSingleTask() {
         task={currentTask}
         allSubtasks={taskSubtasks}
         notificationContacts={notificationContacts}
-        onSave={handleSave}
+        onSave={() => setEditingSubtask(null)}
         onCancel={() => setEditingSubtask(null)}
       />
 
@@ -658,10 +378,7 @@ export default function EnhancedSingleTask() {
       <ConfirmDialog
         open={deletingDialogOpen}
         lockWhilePending
-        onCancel={() => {
-          setDeleteModalOpen(false);
-          setDeletingSubTask("");
-        }}
+        onCancel={() => { setDeleteModalOpen(false); setDeletingSubTask(""); }}
         onConfirm={handleDelete}
       />
     </div>

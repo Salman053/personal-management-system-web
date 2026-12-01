@@ -1,467 +1,147 @@
 "use client";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Area,
-  AreaChart,
-} from "recharts";
-import {
-  TrendingUp,
-  TrendingDown,
-  Target,
-  Clock,
-  Trophy,
-  Flame,
-  BarChart3,
-  PieChartIcon,
-  Activity,
-} from "lucide-react";
-import { motion } from "framer-motion";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Area, AreaChart } from "recharts";
+import { TrendingUp, Target, Clock, Trophy, Flame, BarChart3, Activity } from "lucide-react";
 import type { HabitAnalytics, Habit } from "@/types/index";
-import { cn } from "@/lib/utils";
 
 interface HabitAnalyticsViewProps {
   analytics: HabitAnalytics;
   habits: Habit[];
 }
 
-const COLORS = [
-  "#8b5cf6",
-  "#3b82f6",
-  "#10b981",
-  "#f59e0b",
-  "#ef4444",
-  "#ec4899",
-  "#6366f1",
-];
+const COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
+const tooltipStyle = { background: "var(--popover)", color: "var(--popover-foreground)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 };
 
-export function HabitAnalyticsView({
-  analytics,
-  habits,
-}: HabitAnalyticsViewProps) {
-  const completionRateColor =
-    analytics.averageCompletionRate >= 0.8
-      ? "text-success"
-      : analytics.averageCompletionRate >= 0.6
-        ? "text-warning"
-        : "text-destructive";
+export function HabitAnalyticsView({ analytics }: HabitAnalyticsViewProps) {
+  const completionRate = Math.round((analytics.averageCompletionRate || 0) * 100);
 
   return (
     <div className="space-y-6">
-      {/* Overview Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-        >
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-2">
-                <Target className="w-5 h-5 text-primary" />
-                <div>
-                  <div className="text-2xl font-bold">
-                    {analytics.totalHabits}
-                  </div>
-                  <div className="text-sm text-muted-foreground">
-                    Total Habits
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-        >
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-2">
-                <Activity className="w-5 h-5 text-success" />
-                <div>
-                  <div className="text-2xl font-bold">
-                    {analytics.activeHabits}
-                  </div>
-                  <div className="text-sm text-muted-foreground">
-                    Active Habits
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-        >
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-2">
-                <TrendingUp className={cn("w-5 h-5", completionRateColor)} />
-                <div>
-                  <div className="text-2xl font-bold">
-                    {Math.round(analytics.averageCompletionRate * 100)}%
-                  </div>
-                  <div className="text-sm text-muted-foreground">
-                    Avg. Completion
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
-        >
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-2">
-                <Clock className="w-5 h-5 text-info" />
-                <div>
-                  <div className="text-2xl font-bold">
-                    {analytics.completedToday}
-                  </div>
-                  <div className="text-sm text-muted-foreground">
-                    Completed Today
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Card className="border-border/70 shadow-none"><CardContent className="p-4"><div className="flex items-center gap-3"><div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary"><Target className="h-4 w-4" /></div><div><p className="text-2xl font-semibold tabular-nums">{analytics.totalHabits}</p><p className="text-xs text-muted-foreground">Total habits</p></div></div></CardContent></Card>
+        <Card className="border-border/70 shadow-none"><CardContent className="p-4"><div className="flex items-center gap-3"><div className="flex size-10 items-center justify-center rounded-lg bg-chart-3/10 text-chart-3"><Activity className="h-4 w-4" /></div><div><p className="text-2xl font-semibold tabular-nums">{analytics.activeHabits}</p><p className="text-xs text-muted-foreground">Active habits</p></div></div></CardContent></Card>
+        <Card className="border-border/70 shadow-none"><CardContent className="p-4"><div className="flex items-center gap-3"><div className="flex size-10 items-center justify-center rounded-lg bg-chart-2/10 text-chart-2"><TrendingUp className="h-4 w-4" /></div><div><p className="text-2xl font-semibold tabular-nums">{completionRate}%</p><p className="text-xs text-muted-foreground">Avg completion</p></div></div></CardContent></Card>
+        <Card className="border-border/70 shadow-none"><CardContent className="p-4"><div className="flex items-center gap-3"><div className="flex size-10 items-center justify-center rounded-lg bg-chart-4/10 text-chart-4"><Clock className="h-4 w-4" /></div><div><p className="text-2xl font-semibold tabular-nums">{analytics.completedToday}</p><p className="text-xs text-muted-foreground">Completed today</p></div></div></CardContent></Card>
       </div>
 
-      {/* Progress Overview */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        <motion.div
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.5 }}
-        >
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <BarChart3 className="w-5 h-5" />
-                Progress Overview
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <div className="flex justify-between text-sm mb-2">
-                  <span>Weekly Progress</span>
-                  <span className="font-medium">
-                    {Math.round(analytics.weeklyProgress * 100)}%
-                  </span>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="border-border/70 shadow-none">
+          <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-base font-semibold"><BarChart3 className="h-4 w-4 text-muted-foreground" />Progress overview</CardTitle><CardDescription>Weekly and monthly completion.</CardDescription></CardHeader>
+          <CardContent className="space-y-5">
+            <div>
+              <div className="mb-2 flex justify-between text-sm"><span className="text-muted-foreground">Weekly progress</span><span className="font-medium tabular-nums">{Math.round((analytics.weeklyProgress || 0) * 100)}%</span></div>
+              <Progress value={(analytics.weeklyProgress || 0) * 100} className="h-2" />
+            </div>
+            <div>
+              <div className="mb-2 flex justify-between text-sm"><span className="text-muted-foreground">Monthly progress</span><span className="font-medium tabular-nums">{Math.round((analytics.monthlyProgress || 0) * 100)}%</span></div>
+              <Progress value={(analytics.monthlyProgress || 0) * 100} className="h-2" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/70 shadow-none">
+          <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-base font-semibold"><Flame className="h-4 w-4 text-muted-foreground" />Streak leaderboard</CardTitle><CardDescription>Top habits by current streak.</CardDescription></CardHeader>
+          <CardContent className="space-y-3">
+            {analytics.streakLeaderboard?.slice(0, 5).map((item, index) => (
+              <div key={item.habit.id} className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium">{index + 1}</span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{item.habit.name}</p>
+                    <p className="text-xs capitalize text-muted-foreground">{item.habit.category}</p>
+                  </div>
                 </div>
-                <Progress
-                  value={analytics.weeklyProgress * 100}
-                  className="h-3"
-                />
+                <Badge variant="secondary" className="shrink-0 tabular-nums">{item.streak} days</Badge>
               </div>
-
-              <div>
-                <div className="flex justify-between text-sm mb-2">
-                  <span>Monthly Progress</span>
-                  <span className="font-medium">
-                    {Math.round(analytics.monthlyProgress * 100)}%
-                  </span>
-                </div>
-                <Progress
-                  value={analytics.monthlyProgress * 100}
-                  className="h-3"
-                />
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.6 }}
-        >
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Flame className="w-5 h-5" />
-                Streak Leaderboard
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {analytics.streakLeaderboard.slice(0, 5).map((item, index) => (
-                  <div
-                    key={item.habit.id}
-                    className="flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={cn(
-                          "w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold",
-                          index === 0
-                            ? "bg-yellow-500 text-white"
-                            : index === 1
-                              ? "bg-gray-400 text-white"
-                              : index === 2
-                                ? "bg-orange-600 text-white"
-                                : "bg-muted text-muted-foreground"
-                        )}
-                      >
-                        {index + 1}
-                      </div>
-                      <div>
-                        <div className="font-medium">{item.habit.name}</div>
-                        <div className="text-sm text-muted-foreground">
-                          {item.habit.category}
-                        </div>
-                      </div>
-                    </div>
-                    <Badge
-                      variant="secondary"
-                      className="flex items-center gap-1"
-                    >
-                      <Flame className="w-3 h-3 text-orange-500" />
-                      {item.streak}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
+            ))}
+            {!analytics.streakLeaderboard?.length && <p className="py-6 text-center text-sm text-muted-foreground">No streak data yet.</p>}
+          </CardContent>
+        </Card>
       </div>
 
-      {/* Charts */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        {/* Category Breakdown */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.7 }}
-        >
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <PieChartIcon className="w-5 h-5" />
-                Category Breakdown
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={analytics.categoryBreakdown}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={false}
-                      label={({ category, count }) => `${category} (${count})`}
-                      outerRadius={80}
-                      fill="#8884d8"
-                      dataKey="count"
-                    >
-                      {analytics.categoryBreakdown.map((entry, index) => (
-                        <Cell
-                          key={`cell-${index}`}
-                          fill={COLORS[index % COLORS.length]}
-                        />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-
-        {/* Time Analysis */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.8 }}
-        >
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Clock className="w-5 h-5" />
-                Completion by Hour
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={analytics.timeAnalysis}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis
-                      dataKey="hour"
-                      tickFormatter={(hour) => `${hour}:00`}
-                    />
-                    <YAxis />
-                    <Tooltip
-                      labelFormatter={(hour) => `${hour}:00`}
-                      formatter={(value) => [value, "Completions"]}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="completions"
-                      stroke="#8b5cf6"
-                      fill="#8b5cf6"
-                      fillOpacity={0.3}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-      </div>
-
-      {/* Performance Analysis */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        {/* Top Performing Habits */}
-        <motion.div
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.9 }}
-        >
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Trophy className="w-5 h-5 text-success" />
-                Top Performing Habits
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {analytics.topPerformingHabits.map((habit, index) => (
-                  <div
-                    key={habit.id}
-                    className="flex items-center gap-3 p-3 rounded-lg bg-success/5 border border-success/20"
-                  >
-                    <div className="text-2xl">{habit.icon}</div>
-                    <div className="flex-1">
-                      <div className="font-medium">{habit.name}</div>
-                      <div className="text-sm text-muted-foreground capitalize">
-                        {habit.category}
-                      </div>
-                    </div>
-                    <Badge className="bg-success text-success-foreground">
-                      Excellent
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-
-        {/* Struggling Habits */}
-        <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 1.0 }}
-        >
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <TrendingDown className="w-5 h-5 text-warning" />
-                Needs Attention
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {analytics.strugglingHabits.map((habit, index) => (
-                  <div
-                    key={habit.id}
-                    className="flex items-center gap-3 p-3 rounded-lg bg-warning/5 border border-warning/20"
-                  >
-                    <div className="text-2xl">{habit.icon}</div>
-                    <div className="flex-1">
-                      <div className="font-medium">{habit.name}</div>
-                      <div className="text-sm text-muted-foreground capitalize">
-                        {habit.category}
-                      </div>
-                    </div>
-                    <Badge
-                      variant="outline"
-                      className="border-warning text-warning"
-                    >
-                      Focus Needed
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-      </div>
-
-      {/* Mood Correlation */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 1.1 }}
-      >
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Activity className="w-5 h-5" />
-              Mood vs Completion Rate
-            </CardTitle>
-          </CardHeader>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="border-border/70 shadow-none">
+          <CardHeader className="pb-3"><CardTitle className="text-base font-semibold">Category breakdown</CardTitle><CardDescription>Habits by category.</CardDescription></CardHeader>
           <CardContent>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={analytics.moodCorrelation}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis
-                    dataKey="mood"
-                    tickFormatter={(mood) => `😊`.repeat(mood)}
-                  />
-                  <YAxis
-                    tickFormatter={(value) => `${Math.round(value * 100)}%`}
-                  />
-                  <Tooltip
-                    formatter={(value) => [
-                      `${Math.round(Number(value) * 100)}%`,
-                      "Completion Rate",
-                    ]}
-                    labelFormatter={(mood) =>
-                      `Mood: ${"😊".repeat(Number(mood))}`
-                    }
-                  />
-                  <Bar
-                    dataKey="completionRate"
-                    fill="#8b5cf6"
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
+                <PieChart>
+                  <Pie data={analytics.categoryBreakdown || []} cx="50%" cy="50%" outerRadius={84} innerRadius={54} paddingAngle={3} dataKey="count" stroke="var(--card)" strokeWidth={3}>
+                    {(analytics.categoryBreakdown || []).map((_, index) => <Cell key={index} fill={COLORS[index % COLORS.length]} />)}
+                  </Pie>
+                  <Tooltip contentStyle={tooltipStyle} />
+                </PieChart>
               </ResponsiveContainer>
             </div>
           </CardContent>
         </Card>
-      </motion.div>
+
+        <Card className="border-border/70 shadow-none">
+          <CardHeader className="pb-3"><CardTitle className="text-base font-semibold">Completion by hour</CardTitle><CardDescription>When completions happen.</CardDescription></CardHeader>
+          <CardContent>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={analytics.timeAnalysis || []} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                  <XAxis dataKey="hour" tickFormatter={(h) => `${h}:00`} stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
+                  <YAxis stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
+                  <Tooltip contentStyle={tooltipStyle} labelFormatter={(h) => `${h}:00`} />
+                  <Area type="monotone" dataKey="completions" stroke="var(--chart-1)" fill="var(--chart-1)" fillOpacity={0.15} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="border-border/70 shadow-none">
+          <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-base font-semibold"><Trophy className="h-4 w-4 text-muted-foreground" />Top performing habits</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            {(analytics.topPerformingHabits || []).map((habit) => (
+              <div key={habit.id} className="flex items-center gap-3 rounded-lg border border-border/60 p-3">
+                <span className="text-xl">{habit.icon}</span>
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{habit.name}</p><p className="text-xs capitalize text-muted-foreground">{habit.category}</p></div>
+                <Badge variant="secondary">Strong</Badge>
+              </div>
+            ))}
+            {!analytics.topPerformingHabits?.length && <p className="py-4 text-center text-sm text-muted-foreground">No data yet.</p>}
+          </CardContent>
+        </Card>
+        <Card className="border-border/70 shadow-none">
+          <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-base font-semibold"><Target className="h-4 w-4 text-muted-foreground" />Needs attention</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            {(analytics.strugglingHabits || []).map((habit) => (
+              <div key={habit.id} className="flex items-center gap-3 rounded-lg border border-border/60 p-3">
+                <span className="text-xl">{habit.icon}</span>
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{habit.name}</p><p className="text-xs capitalize text-muted-foreground">{habit.category}</p></div>
+                <Badge variant="outline">Focus</Badge>
+              </div>
+            ))}
+            {!analytics.strugglingHabits?.length && <p className="py-4 text-center text-sm text-muted-foreground">No data yet.</p>}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="border-border/70 shadow-none">
+        <CardHeader className="pb-3"><CardTitle className="text-base font-semibold">Mood vs completion rate</CardTitle><CardDescription>Completion rate by mood score.</CardDescription></CardHeader>
+        <CardContent>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={analytics.moodCorrelation || []} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="mood" stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
+                <YAxis tickFormatter={(v) => `${Math.round(v * 100)}%`} stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
+                <Tooltip contentStyle={tooltipStyle} formatter={(value) => [`${Math.round(Number(value) * 100)}%`, "Completion rate"]} />
+                <Bar dataKey="completionRate" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

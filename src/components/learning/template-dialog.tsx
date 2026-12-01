@@ -142,11 +142,11 @@ export function TemplateDialog({
   const getDifficultyColor = (difficulty: string) => {
     switch (difficulty.toLowerCase()) {
       case "beginner":
-        return "bg-green-100 text-green-800 border-green-200";
+        return "bg-chart-3/10 text-chart-3 border-chart-3/20";
       case "intermediate":
-        return "bg-yellow-100 text-yellow-800 border-yellow-200";
+        return "bg-chart-4/10 text-chart-4 border-chart-4/20";
       case "advanced":
-        return "bg-red-100 text-red-800 border-red-200";
+        return "bg-destructive/10 text-destructive border-destructive/20";
       default:
         return "bg-gray-100 text-gray-800 border-gray-200";
     }

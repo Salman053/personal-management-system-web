@@ -1,27 +1,17 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-} from "recharts";
+import { useEffect, useState } from "react";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { TrendingUp, FileText, Plus, Tag, Users } from "lucide-react";
 import type { EmailTemplate, TemplateStats } from "@/types";
 import { TemplateService } from "@/services/templates";
 import { TemplateUtils } from "@/lib/template-utils";
-import { CATEGORY_METADATA } from "@/constants/email-const";
-import { TemplateQuickPreview } from "./template-quick-preview";
 import { useAuth } from "@/contexts/auth-context";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { StatCard } from "@/components/shared/stat-card";
+import { EmptyState } from "@/components/shared/empty-state";
+import { TemplateQuickPreview } from "./template-quick-preview";
 
 interface TemplateDashboardProps {
   onCreateNew?: () => void;
@@ -30,26 +20,19 @@ interface TemplateDashboardProps {
   className?: string;
 }
 
-export function TemplateDashboard({
-  onCreateNew,
-  onEditTemplate,
-  onPreviewTemplate,
-  className = "",
-}: TemplateDashboardProps) {
+const COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
+const tooltipStyle = { background: "var(--popover)", color: "var(--popover-foreground)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 };
+
+export function TemplateDashboard({ onCreateNew, onEditTemplate, onPreviewTemplate, className = "" }: TemplateDashboardProps) {
   const { user } = useAuth();
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<TemplateStats | null>(null);
 
-  useEffect(() => {
-    if (user) {
-      loadDashboardData();
-    }
-  }, [user]);
+  useEffect(() => { if (user) loadDashboardData(); }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadDashboardData = async () => {
     if (!user) return;
-
     setLoading(true);
     try {
       const userTemplates = await TemplateService.getUserTemplates(user.uid);
@@ -63,273 +46,85 @@ export function TemplateDashboard({
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading dashboard...</p>
-        </div>
-      </div>
-    );
+    return <div className="flex h-64 items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-muted border-t-primary" /></div>;
   }
 
   if (!stats) return null;
 
-  const recentTemplates = templates
-    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
-    .slice(0, 6);
-
-  const categoryData = Object.entries(stats.templatesByCategory).map(
-    ([category, count]) => ({
-      name: category,
-      value: count,
-      color:
-        CATEGORY_METADATA[
-          category as keyof typeof CATEGORY_METADATA
-        ]?.color.split(" ")[0] || "bg-gray-500",
-    })
-  );
-
-  const chartData = Object.entries(stats.templatesByCategory).map(
-    ([category, count]) => ({
-      category:
-        category.length > 10 ? category.substring(0, 10) + "..." : category,
-      count,
-    })
-  );
-
-  const COLORS = ["#0891b2", "#8b5cf6", "#10b981", "#f59e0b", "#6b7280"];
+  const recentTemplates = [...templates].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()).slice(0, 6);
+  const categoryData = Object.entries(stats.templatesByCategory).map(([category, count]) => ({ name: category, value: count }));
+  const chartData = Object.entries(stats.templatesByCategory).map(([category, count]) => ({ category: category.length > 10 ? `${category.slice(0, 10)}...` : category, count }));
 
   return (
     <div className={`space-y-6 ${className}`}>
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
-          <p className="text-muted-foreground">
-            Overview of your email templates and activity
-          </p>
-        </div>
-
-        {/* <Button onClick={onCreateNew} className="flex items-center gap-2">
-          <Plus className="h-4 w-4" />
-          New Template
-        </Button> */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <StatCard label="Total templates" value={stats.totalTemplates} icon={<FileText className="h-4 w-4" />} />
+        <StatCard label="Categories" value={Object.keys(stats.templatesByCategory).length} icon={<Tag className="h-4 w-4" />} tone="bg-chart-2/10 text-chart-2" />
+        <StatCard label="Placeholders" value={stats.mostUsedPlaceholders.length} icon={<Users className="h-4 w-4" />} tone="bg-chart-4/10 text-chart-4" />
+        <StatCard label="Recent activity" value={stats.recentlyUsed.length} icon={<TrendingUp className="h-4 w-4" />} tone="bg-chart-3/10 text-chart-3" />
       </div>
 
-      {/* Quick Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <Card>
-          <CardContent className="">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">
-                  Total Templates
-                </p>
-                <p className="text-3xl font-bold text-foreground">
-                  {stats.totalTemplates}
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {stats.totalTemplates > 0 ? "Ready to use" : "Get started"}
-                </p>
-              </div>
-              <div className="h-12 w-12 bg-primary/10 rounded-lg flex items-center justify-center">
-                <FileText className="h-6 w-6 text-primary" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">
-                  Categories
-                </p>
-                <p className="text-3xl font-bold text-foreground">
-                  {Object.keys(stats.templatesByCategory).length}
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Different types
-                </p>
-              </div>
-              <div className="h-12 w-12 bg-secondary/10 rounded-lg flex items-center justify-center">
-                <Tag className="h-6 w-6 text-secondary" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">
-                  Placeholders
-                </p>
-                <p className="text-3xl font-bold text-foreground">
-                  {stats.mostUsedPlaceholders.length}
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Unique variables
-                </p>
-              </div>
-              <div className="h-12 w-12 bg-accent/10 rounded-lg flex items-center justify-center">
-                <Users className="h-6 w-6 text-accent" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">
-                  Recent Activity
-                </p>
-                <p className="text-3xl font-bold text-foreground">
-                  {stats.recentlyUsed.length}
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Recently updated
-                </p>
-              </div>
-              <div className="h-12 w-12 bg-green-100 rounded-lg flex items-center justify-center">
-                <TrendingUp className="h-6 w-6 text-green-600" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Category Distribution Bar Chart */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Templates by Category</CardTitle>
-          </CardHeader>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Card className="border-border/70 shadow-none">
+          <CardHeader className="pb-3"><CardTitle className="text-base font-semibold">Templates by category</CardTitle><CardDescription>Distribution across categories.</CardDescription></CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="category" />
-                <YAxis />
-                <Tooltip />
-                <Bar dataKey="count" fill="#0891b2" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            <div className="h-[280px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                  <XAxis dataKey="category" stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
+                  <YAxis stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Bar dataKey="count" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </CardContent>
         </Card>
 
-        {/* Category Distribution Pie Chart */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Category Distribution</CardTitle>
-          </CardHeader>
+        <Card className="border-border/70 shadow-none">
+          <CardHeader className="pb-3"><CardTitle className="text-base font-semibold">Category distribution</CardTitle><CardDescription>Share of templates by category.</CardDescription></CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <PieChart>
-                <Pie
-                  data={categoryData}
-                  cx="50%"
-                  cy="50%"
-                  labelLine={false}
-                  label={({ name, percent }) =>
-                    `${name} ${(percent || 0 * 100).toFixed(0)}%`
-                  }
-                  outerRadius={80}
-                  fill="#8884d8"
-                  dataKey="value"
-                >
-                  {categoryData.map((entry, index) => (
-                    <Cell
-                      key={`cell-${index}`}
-                      fill={COLORS[index % COLORS.length]}
-                    />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
+            <div className="h-[280px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={categoryData} cx="50%" cy="50%" outerRadius={90} innerRadius={55} paddingAngle={3} dataKey="value" stroke="var(--card)" strokeWidth={3} label={({ name, percent }) => `${name} ${((percent || 0) * 100).toFixed(0)}%`}>
+                    {categoryData.map((_, index) => <Cell key={index} fill={COLORS[index % COLORS.length]} />)}
+                  </Pie>
+                  <Tooltip contentStyle={tooltipStyle} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Most Used Placeholders */}
       {stats.mostUsedPlaceholders.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Most Used Placeholders</CardTitle>
-          </CardHeader>
+        <Card className="border-border/70 shadow-none">
+          <CardHeader className="pb-3"><CardTitle className="text-base font-semibold">Most used placeholders</CardTitle></CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-              {stats.mostUsedPlaceholders
-                .slice(0, 10)
-                .map((placeholder, index) => (
-                  <div key={placeholder} className="text-center">
-                    <div className="h-12 w-12 bg-muted rounded-lg flex items-center justify-center mx-auto mb-2">
-                      <span className="text-lg font-bold text-muted-foreground">
-                        #{index + 1}
-                      </span>
-                    </div>
-                    <p className="text-sm font-medium text-foreground">
-                      {placeholder}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {
-                        templates.filter((t) =>
-                          t.placeholders.includes(placeholder)
-                        ).length
-                      }{" "}
-                      templates
-                    </p>
-                  </div>
-                ))}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {stats.mostUsedPlaceholders.slice(0, 10).map((placeholder, index) => (
+                <div key={placeholder} className="rounded-lg border border-border/60 p-3 text-center">
+                  <div className="text-xs text-muted-foreground">#{index + 1}</div>
+                  <p className="mt-1 truncate text-sm font-medium">{placeholder}</p>
+                  <p className="text-xs text-muted-foreground">{templates.filter((t) => t.placeholders.includes(placeholder)).length} templates</p>
+                </div>
+              ))}
             </div>
           </CardContent>
         </Card>
       )}
 
-      {/* Recent Templates */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-lg">Recent Templates</CardTitle>
-            <Button variant="outline" size="sm">
-              View All
-            </Button>
-          </div>
-        </CardHeader>
+      <Card className="border-border/70 shadow-none">
+        <CardHeader className="pb-3"><CardTitle className="text-base font-semibold">Recent templates</CardTitle><CardDescription>Recently updated templates.</CardDescription></CardHeader>
         <CardContent>
           {recentTemplates.length === 0 ? (
-            <div className="text-center py-8">
-              <div className="h-12 w-12 bg-muted rounded-lg flex items-center justify-center mx-auto mb-4">
-                <FileText className="h-6 w-6 text-muted-foreground" />
-              </div>
-              <h3 className="text-lg font-semibold text-foreground mb-2">
-                No templates yet
-              </h3>
-              <p className="text-muted-foreground mb-4">
-                Create your first email template to get started
-              </p>
-              <Button onClick={onCreateNew}>
-                <Plus className="h-4 w-4 mr-2" />
-                Create Template
-              </Button>
-            </div>
+            <EmptyState icon={<FileText className="h-6 w-6" />} title="No templates yet" description="Create your first email template to get started." action={onCreateNew ? <Button onClick={onCreateNew}><Plus className="h-4 w-4" />Create template</Button> : undefined} />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
               {recentTemplates.map((template) => (
-                <TemplateQuickPreview
-                  key={template.id}
-                  template={template}
-                  onPreview={onPreviewTemplate}
-                  onEdit={onEditTemplate}
-                  className="h-full"
-                />
+                <TemplateQuickPreview key={template.id} template={template} onPreview={onPreviewTemplate} onEdit={onEditTemplate} className="h-full" />
               ))}
             </div>
           )}

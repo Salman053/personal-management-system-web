@@ -1,14 +1,7 @@
 "use client";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { Doubt } from "@/types";
 import { formatDate } from "@/lib/date-utility";
@@ -20,123 +13,73 @@ interface DoubtDialogProps {
   doubt: Doubt;
 }
 
-export function DoubtView({
-  open,
-  onOpenChange,
-  onResolve,
-  doubt,
-}: DoubtDialogProps) {
-  const statusColors: Record<string, string> = {
-    open: "bg-red-100 text-red-700",
-    "in-review": "bg-yellow-100 text-yellow-700",
-    resolved: "bg-green-100 text-green-700",
-  };
+export function DoubtView({ open, onOpenChange, onResolve, doubt }: DoubtDialogProps) {
+  if (!doubt) return null;
 
-  const priorityColors: Record<string, string> = {
-    low: "bg-gray-100 text-gray-700",
-    medium: "bg-blue-100 text-blue-700",
-    high: "bg-orange-100 text-orange-700",
-    urgent: "bg-red-100 text-red-700",
+  const statusTone: Record<string, string> = {
+    open: "text-chart-4 border-chart-4/30 bg-chart-4/10",
+    in_review: "text-chart-2 border-chart-2/30 bg-chart-2/10",
+    resolved: "text-chart-3 border-chart-3/30 bg-chart-3/10",
+  };
+  const priorityTone: Record<string, string> = {
+    Low: "",
+    Medium: "text-chart-2 border-chart-2/30",
+    High: "text-chart-4 border-chart-4/30",
+    Critical: "text-destructive border-destructive/30",
   };
 
   return (
-    <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        {doubt && (
-          <DialogContent className="max-w-2xl rounded-2xl">
-            <DialogHeader>
-              <DialogTitle className="text-2xl font-semibold">
-                {doubt?.title}
-              </DialogTitle>
-              <DialogDescription>
-                View and manage this doubt in detail
-              </DialogDescription>
-            </DialogHeader>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{doubt.title}</DialogTitle>
+          <DialogDescription>Created {formatDate(doubt.createdAt)}{doubt.updatedAt ? ` · Updated ${formatDate(doubt.updatedAt)}` : ""}</DialogDescription>
+        </DialogHeader>
 
-            {/* Status + Priority */}
-            <div className="flex flex-wrap gap-2 mt-2">
-              <Badge className={statusColors[doubt?.status]}>
-                {doubt?.status.toUpperCase()}
-              </Badge>
-              <Badge className={priorityColors[doubt?.priority]}>
-                Priority: {doubt?.priority}
-              </Badge>
-              <Badge variant="outline">{doubt?.category}</Badge>
+        <div className="space-y-5">
+          <div className="flex flex-wrap gap-2">
+            <Badge variant="outline" className={`capitalize ${statusTone[doubt.status] || ""}`}>{doubt.status.replace("_", " ")}</Badge>
+            <Badge variant="outline" className={`capitalize ${priorityTone[doubt.priority] || ""}`}>Priority: {doubt.priority}</Badge>
+            <Badge variant="secondary" className="capitalize">{doubt.category}</Badge>
+          </div>
+
+          {doubt.details && (
+            <div className="space-y-1">
+              <p className="text-sm font-medium">Details</p>
+              <p className="text-sm text-muted-foreground whitespace-pre-wrap">{doubt.details}</p>
             </div>
+          )}
 
-            <p className="text-sm text-muted-foreground mt-1">
-              Created: {formatDate(doubt?.createdAt)} | Updated:
-              {formatDate(doubt?.updatedAt)}
-            </p>
+          {doubt.tags && doubt.tags.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Tags</p>
+              <div className="flex flex-wrap gap-2">{doubt.tags.map((tag) => <Badge key={tag} variant="secondary">#{tag}</Badge>)}</div>
+            </div>
+          )}
 
-            <Separator className="my-4" />
-
-            {/* Details */}
-            {doubt?.details && (
-              <div>
-                <h3 className="font-medium mb-1">Details</h3>
-                <p className="text-muted-foreground">{doubt?.details}</p>
-              </div>
-            )}
-
-            {/* Tags */}
-            {doubt?.tags && doubt.tags.length > 0 && (
-              <div>
-                <h3 className="font-medium mt-4 mb-1">Tags</h3>
-                <div className="flex flex-wrap gap-2">
-                  {doubt.tags.map((tag) => (
-                    <Badge key={tag} variant="secondary">
-                      #{tag}
-                    </Badge>
-                  ))}
+          {doubt.isResolved ? (
+            <div className="rounded-lg border border-chart-3/30 bg-chart-3/5 p-4 space-y-3">
+              <p className="text-sm font-medium text-chart-3">Resolution</p>
+              <p className="text-sm whitespace-pre-wrap">{doubt.resolutionExplanation}</p>
+              {doubt.sources && doubt.sources.length > 0 && (
+                <div className="space-y-1">
+                  <p className="text-xs font-medium text-muted-foreground">Sources</p>
+                  <ul className="space-y-1 text-sm">
+                    {doubt.sources.map((src, idx) => (
+                      <li key={idx}><a href={src} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2 break-all">{src}</a></li>
+                    ))}
+                  </ul>
                 </div>
-              </div>
-            )}
-
-            <Separator className="my-4" />
-
-            {/* Resolution */}
-            {doubt?.isResolved ? (
-              <div className="bg-green-50 p-4 rounded-xl border border-green-200">
-                <h3 className="font-semibold text-green-700">Resolution</h3>
-                <p className="text-green-800 mt-2 whitespace-pre-line">
-                  {doubt.resolutionExplanation}
-                </p>
-
-                {doubt?.sources && doubt.sources.length > 0 && (
-                  <div className="mt-3">
-                    <h4 className="font-medium text-green-600">Sources</h4>
-                    <ul className="list-disc list-inside text-green-700">
-                      {doubt.sources.map((src, idx) => (
-                        <li key={idx}>
-                          <a
-                            href={src}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="underline hover:text-green-800"
-                          >
-                            {src}
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {doubt?.resolvedAt && (
-                  <p className="text-xs text-green-600 mt-2">
-                    Resolved on: {formatDate(doubt.resolvedAt)}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="flex justify-end">
-                <Button onClick={() => onResolve(doubt)}>Resolve Doubt</Button>
-              </div>
-            )}
-          </DialogContent>
-        )}
-      </Dialog>
-    </>
+              )}
+              {doubt.resolvedAt && <p className="text-xs text-muted-foreground">Resolved on {formatDate(doubt.resolvedAt)}</p>}
+            </div>
+          ) : (
+            <div className="flex justify-end border-t border-border/60 pt-4">
+              <Button onClick={() => onResolve(doubt)}>Resolve doubt</Button>
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

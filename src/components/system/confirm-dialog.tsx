@@ -112,7 +112,8 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     }
   }, [pending, lockWhilePending, setOpen, onCancel, returnFocusTo]);
 
-  const confirm = React.useCallback(async () => {
+  const confirm = React.useCallback(async (e?: React.MouseEvent) => {
+    e?.preventDefault();
     try {
       setPending(true);
       await onConfirm?.();

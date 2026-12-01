@@ -6,6 +6,7 @@ import {
   getDoc,
   addDoc,
   updateDoc,
+  deleteDoc,
   query,
   where,
   orderBy,
@@ -541,19 +542,115 @@ export class HabitService {
     try {
       const userId = this.getCurrentUserId()
       const goalsRef = collection(db, "goals")
-      const q = query(goalsRef, where("userId", "==", userId), orderBy("createdAt", "desc"))
+      const q = query(goalsRef, where("userId", "==", userId))
       const snapshot = await getDocs(q)
 
-      return snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-        targetDate: this.timestampToDate(doc.data().targetDate),
-        createdAt: this.timestampToDate(doc.data().createdAt),
-        updatedAt: this.timestampToDate(doc.data().updatedAt),
-      })) as Goal[]
+      const goals = snapshot.docs.map((d) => {
+        const data = d.data()
+        return {
+          id: d.id,
+          ...data,
+          targetDate: this.timestampToDate(data.targetDate),
+          createdAt: this.timestampToDate(data.createdAt),
+          updatedAt: this.timestampToDate(data.updatedAt),
+          deletedAt: data.deletedAt ? this.timestampToDate(data.deletedAt) : undefined,
+          milestones: (data.milestones || []).map((m: any) => ({
+            ...m,
+            targetDate: this.timestampToDate(m.targetDate),
+            completedAt: m.completedAt ? this.timestampToDate(m.completedAt) : undefined,
+          })),
+        } as Goal
+      })
+
+      return goals.filter((g) => !g.deletedAt).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
     } catch (error) {
       console.error("Error fetching goals:", error)
       return []
+    }
+  }
+
+  async getDeletedGoals(): Promise<Goal[]> {
+    try {
+      const userId = this.getCurrentUserId()
+      const goalsRef = collection(db, "goals")
+      const q = query(goalsRef, where("userId", "==", userId))
+      const snapshot = await getDocs(q)
+      const goals = snapshot.docs.map((d) => {
+        const data = d.data()
+        return {
+          id: d.id,
+          ...data,
+          targetDate: this.timestampToDate(data.targetDate),
+          createdAt: this.timestampToDate(data.createdAt),
+          updatedAt: this.timestampToDate(data.updatedAt),
+          deletedAt: data.deletedAt ? this.timestampToDate(data.deletedAt) : undefined,
+          milestones: (data.milestones || []).map((m: any) => ({
+            ...m,
+            targetDate: this.timestampToDate(m.targetDate),
+            completedAt: m.completedAt ? this.timestampToDate(m.completedAt) : undefined,
+          })),
+        } as Goal
+      })
+      return goals.filter((g) => !!g.deletedAt).sort((a, b) => (b.deletedAt?.getTime() || 0) - (a.deletedAt?.getTime() || 0))
+    } catch (error) {
+      console.error("Error fetching deleted goals:", error)
+      return []
+    }
+  }
+
+  async createGoal(goal: Omit<Goal, "id" | "createdAt" | "updatedAt">): Promise<Goal> {
+    try {
+      const userId = this.getCurrentUserId()
+      const goalsRef = collection(db, "goals")
+      const now = new Date()
+      const payload = {
+        ...goal,
+        userId,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }
+      const docRef = await addDoc(goalsRef, payload)
+      return { id: docRef.id, ...goal, createdAt: now, updatedAt: now }
+    } catch (error) {
+      console.error("Error creating goal:", error)
+      throw new Error("Failed to create goal")
+    }
+  }
+
+  async updateGoal(id: string, updates: Partial<Goal>): Promise<void> {
+    try {
+      const goalRef = doc(db, "goals", id)
+      await updateDoc(goalRef, { ...updates, updatedAt: serverTimestamp() })
+    } catch (error) {
+      console.error("Error updating goal:", error)
+      throw new Error("Failed to update goal")
+    }
+  }
+
+  async deleteGoal(id: string): Promise<void> {
+    try {
+      await updateDoc(doc(db, "goals", id), { deletedAt: serverTimestamp(), updatedAt: serverTimestamp() })
+    } catch (error) {
+      console.error("Error deleting goal:", error)
+      throw new Error("Failed to delete goal")
+    }
+  }
+
+  async restoreGoal(id: string): Promise<void> {
+    try {
+      await updateDoc(doc(db, "goals", id), { deletedAt: null, updatedAt: serverTimestamp() } as any)
+    } catch (error) {
+      console.error("Error restoring goal:", error)
+      throw new Error("Failed to restore goal")
+    }
+  }
+
+  async permanentlyDeleteGoal(id: string): Promise<void> {
+    try {
+      await deleteDoc(doc(db, "goals", id))
+    } catch (error) {
+      console.error("Error permanently deleting goal:", error)
+      throw new Error("Failed to permanently delete goal")
     }
   }
 

@@ -1,7 +1,7 @@
-"use client"
+"use client";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import type { FinanceRecord } from "@/types/index"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { FinanceRecord } from "@/types/index";
 import {
   BarChart,
   Bar,
@@ -17,240 +17,243 @@ import {
   Line,
   Area,
   AreaChart,
-} from "recharts"
+} from "recharts";
 
-const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042", "#8884D8", "#82CA9D", "#FFC658", "#FF7C7C"]
+const CHART_COLORS = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+];
+
+const tooltipStyle = {
+  background: "var(--popover)",
+  color: "var(--popover-foreground)",
+  border: "1px solid var(--border)",
+  borderRadius: 8,
+  fontSize: 12,
+};
 
 interface FinancialChartsProps {
-  transactions: FinanceRecord[]
-  detailed?: boolean
+  transactions: FinanceRecord[];
+  detailed?: boolean;
+}
+
+function formatRs(value: number) {
+  return `Rs. ${Number(value).toLocaleString()}`;
 }
 
 export function FinancialCharts({ transactions, detailed = false }: FinancialChartsProps) {
-  // Prepare monthly data
   const monthlyData = transactions.reduce(
     (acc, transaction) => {
-      const month = new Date(transaction.date).toLocaleDateString("en-US", {
-        month: "short",
-        year: "numeric",
-      })
+      const month = new Date(transaction.date).toLocaleDateString("en-US", { month: "short", year: "numeric" });
       if (!acc[month]) {
-        acc[month] = { month, Income: 0, Expenses: 0, Borrowed: 0, Lent: 0 }
+        acc[month] = { month, Income: 0, Expense: 0, Borrowed: 0, Lent: 0 };
       }
-      // console.log(console.log(acc))
-      acc[month][transaction.type as "Income" | "Expenses" | "Borrowed" | "Lent"] += Number(transaction.amount)
-      return acc
+      const type = transaction.type as "Income" | "Expense" | "Borrowed" | "Lent";
+      if (type in acc[month]) {
+        acc[month][type] += Number(transaction.amount || 0);
+      }
+      return acc;
     },
-    {} as Record<string, { month: string; Income: number; Expenses: number; Borrowed: number; Lent: number }>,
-  )
+    {} as Record<string, { month: string; Income: number; Expense: number; Borrowed: number; Lent: number }>
+  );
 
   const monthlyChartData = Object.values(monthlyData)
     .sort((a, b) => new Date(a.month).getTime() - new Date(b.month).getTime())
-    .slice(-12) // Last 12 months
+    .slice(-12);
 
-  // Prepare expense categories data
-  const expensesByCategory = transactions
-    .filter((t) => t.type === "Expense")
-    .reduce(
-      (acc, transaction) => {
-        acc[transaction.category] = (acc[transaction.category] || 0) + transaction.amount
-        return acc
-      },
-      {} as Record<string, number>,
-    )
-
-  const expenseCategoryData = Object.entries(expensesByCategory)
+  const expenseCategoryData = Object.entries(
+    transactions
+      .filter((t) => t.type === "Expense")
+      .reduce((acc, t) => {
+        acc[t.category] = (acc[t.category] || 0) + Number(t.amount || 0);
+        return acc;
+      }, {} as Record<string, number>)
+  )
     .map(([category, amount]) => ({ category, amount }))
     .sort((a, b) => b.amount - a.amount)
-    .slice(0, 8) // Top 8 categories
+    .slice(0, 8);
 
-  // Prepare income categories data
-  const incomeByCategory = transactions
-    .filter((t) => t.type === "Income")
-    .reduce(
-      (acc, transaction) => {
-        acc[transaction.category] = (acc[transaction.category] || 0) + transaction.amount
-        return acc
-      },
-      {} as Record<string, number>,
-    )
-
-  const incomeCategoryData = Object.entries(incomeByCategory)
+  const incomeCategoryData = Object.entries(
+    transactions
+      .filter((t) => t.type === "Income")
+      .reduce((acc, t) => {
+        acc[t.category] = (acc[t.category] || 0) + Number(t.amount || 0);
+        return acc;
+      }, {} as Record<string, number>)
+  )
     .map(([category, amount]) => ({ category, amount }))
     .sort((a, b) => b.amount - a.amount)
+    .slice(0, 8);
 
-  // Prepare net worth trend
-  const netWorthData = monthlyChartData.map((month) => ({
-    month: month.month,
-    netWorth: month.Income - month.Expenses + month.Lent - month.Borrowed,
-    cumulative: 0, // Will be calculated below
-  }))
-
-  // Calculate cumulative net worth
-  let cumulative = 0
-  netWorthData.forEach((data) => {
-    cumulative += data.netWorth
-    data.cumulative = cumulative
-  })
+  let cumulative = 0;
+  const netWorthData = monthlyChartData.map((month) => {
+    const netWorth = month.Income - month.Expense + month.Lent - month.Borrowed;
+    cumulative += netWorth;
+    return { month: month.month, netWorth, cumulative };
+  });
 
   return (
-    <div className="grid gap-6 md:grid-cols-2">
-      {/* Monthly Income vs Expenses */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Monthly Income vs Expenses</CardTitle>
+    <div className="grid gap-4 xl:grid-cols-2">
+      <Card className="border-border/70 shadow-none">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-semibold">Income vs expenses</CardTitle>
+          <CardDescription>Monthly totals for the selected period.</CardDescription>
         </CardHeader>
         <CardContent>
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={monthlyChartData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="month" />
-              <YAxis />
-
-              <Tooltip cursor={false} 
-                contentStyle={{
-                borderRadius:10,
-                color:"black",
-              }} formatter={(value) => [`$${Number(value).toLocaleString()}`, ""]} />
-              <Bar dataKey="Income" fill="#00C49F" name="Income" />
-              <Bar dataKey="Expenses" fill="#FF8042" name="Expenses" />
-            </BarChart>
-          </ResponsiveContainer>
+          <div className="h-[300px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={monthlyChartData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
+                <YAxis stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
+                <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--muted)", opacity: 0.25 }} formatter={(value) => formatRs(Number(value))} />
+                <Bar dataKey="Income" fill="var(--chart-3)" name="Income" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Expense" fill="var(--chart-4)" name="Expenses" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </CardContent>
       </Card>
 
-      {/* Expense Categories */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Expenses by Category</CardTitle>
+      <Card className="border-border/70 shadow-none">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-semibold">Expenses by category</CardTitle>
+          <CardDescription>Where your spending is concentrated.</CardDescription>
         </CardHeader>
         <CardContent>
-          <ResponsiveContainer width="100%" height={300}>
-            <PieChart>
-              <Pie
-                data={expenseCategoryData}
-                cx="50%"
-                cy="50%"
-                labelLine={false}
-                label={({ category, percent }) => `${category} ${(percent || 0 * 100).toFixed(0)}%`}
-                outerRadius={80}
-                fill="#8884d8"
-                dataKey="amount"
-              >
-                {expenseCategoryData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                ))}
-              </Pie>
-              <Tooltip cursor={false} 
-                contentStyle={{
-                borderRadius:10,
-                color:"black",
-              }}  formatter={(value) => [`$${Number(value).toLocaleString()}`, "Amount"]} />
-            </PieChart>
-          </ResponsiveContainer>
+          <div className="h-[300px]">
+            {expenseCategoryData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={expenseCategoryData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={60}
+                    outerRadius={92}
+                    paddingAngle={3}
+                    dataKey="amount"
+                    stroke="var(--card)"
+                    strokeWidth={3}
+                  >
+                    {expenseCategoryData.map((entry, index) => (
+                      <Cell key={entry.category} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip contentStyle={tooltipStyle} formatter={(value) => formatRs(Number(value))} />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex h-full items-center justify-center text-sm text-muted-foreground">No expense data yet.</div>
+            )}
+          </div>
+          {expenseCategoryData.length > 0 && (
+            <div className="mt-2 space-y-2">
+              {expenseCategoryData.slice(0, 5).map((item, index) => (
+                <div key={item.category} className="flex items-center justify-between text-sm">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: CHART_COLORS[index % CHART_COLORS.length] }} />
+                    <span className="truncate text-muted-foreground">{item.category}</span>
+                  </div>
+                  <span className="font-medium tabular-nums">{formatRs(item.amount)}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 
       {detailed && (
         <>
-          {/* Net Worth Trend */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Net Worth Trend</CardTitle>
+          <Card className="border-border/70 shadow-none">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-semibold">Net worth trend</CardTitle>
+              <CardDescription>Cumulative net flow over time.</CardDescription>
             </CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={300}>
-                <AreaChart data={netWorthData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="month" />
-                  <YAxis />
-                  <Tooltip  cursor={false} 
-                contentStyle={{
-                borderRadius:10,
-                color:"black",
-              }} formatter={(value) => [`$${Number(value).toLocaleString()}`, ""]} />
-                  <Area
-                  
-                    type="monotone"
-                    dataKey="cumulative"
-                    stroke="#8884d8"
-                    fill="#8884d8"
-                    fillOpacity={0.3}
-                    name="Cumulative Net Worth"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+              <div className="h-[300px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={netWorthData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                    <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
+                    <YAxis stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
+                    <Tooltip contentStyle={tooltipStyle} formatter={(value) => formatRs(Number(value))} />
+                    <Area type="monotone" dataKey="cumulative" stroke="var(--chart-1)" fill="var(--chart-1)" fillOpacity={0.12} name="Cumulative" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
             </CardContent>
           </Card>
 
-          {/* Income Sources */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Income Sources</CardTitle>
+          <Card className="border-border/70 shadow-none">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-semibold">Income sources</CardTitle>
+              <CardDescription>Top income categories.</CardDescription>
             </CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={incomeCategoryData} layout="horizontal">
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis type="number" />
-                  <YAxis dataKey="category" type="category" width={100} />
-                  <Tooltip cursor={false} 
-                contentStyle={{
-                borderRadius:10,
-                color:"black",
-              }}  formatter={(value) => [`$${Number(value).toLocaleString()}`, "Amount"]} />
-                  <Bar dataKey="amount" fill="#00C49F" />
-                </BarChart>
-              </ResponsiveContainer>
+              <div className="h-[300px]">
+                {incomeCategoryData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={incomeCategoryData} layout="vertical" margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
+                      <XAxis type="number" stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
+                      <YAxis dataKey="category" type="category" width={90} stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
+                      <Tooltip contentStyle={tooltipStyle} formatter={(value) => formatRs(Number(value))} />
+                      <Bar dataKey="amount" fill="var(--chart-3)" radius={[0, 4, 4, 0]} name="Amount" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="flex h-full items-center justify-center text-sm text-muted-foreground">No income data yet.</div>
+                )}
+              </div>
             </CardContent>
           </Card>
 
-          {/* Borrowing vs Lending */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Borrowing vs Lending</CardTitle>
+          <Card className="border-border/70 shadow-none">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-semibold">Borrowed vs lent</CardTitle>
+              <CardDescription>Track lending activity by month.</CardDescription>
             </CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={monthlyChartData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="month" />
-                  <YAxis />
-                  <Tooltip cursor={false} 
-                contentStyle={{
-                borderRadius:10,
-                color:"black",
-              }}  formatter={(value) => [`$${Number(value).toLocaleString()}`, ""]} />
-                  <Bar dataKey="Borrowed" fill="#FF8042" name="Borrowed" />
-                  <Bar dataKey="Lent" fill="#0088FE" name="Lent" />
-                </BarChart>
-              </ResponsiveContainer>
+              <div className="h-[300px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={monthlyChartData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                    <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
+                    <YAxis stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
+                    <Tooltip contentStyle={tooltipStyle} formatter={(value) => formatRs(Number(value))} />
+                    <Bar dataKey="Borrowed" fill="var(--chart-4)" name="Borrowed" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Lent" fill="var(--chart-2)" name="Lent" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </CardContent>
           </Card>
 
-          {/* Monthly Net Flow */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Monthly Net Cash Flow</CardTitle>
+          <Card className="border-border/70 shadow-none">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-semibold">Monthly net cash flow</CardTitle>
+              <CardDescription>Income minus expenses plus lending movement.</CardDescription>
             </CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={netWorthData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="month" />
-                  <YAxis />
-                  <Tooltip cursor={false} 
-                contentStyle={{
-                borderRadius:10,
-                color:"black",
-              }} formatter={(value) => [`$${Number(value).toLocaleString()}`, ""]} />
-                  <Line type="monotone" dataKey="netWorth" stroke="#8884d8" strokeWidth={2} name="Monthly Net Flow" />
-                </LineChart>
-              </ResponsiveContainer>
+              <div className="h-[300px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={netWorthData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                    <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
+                    <YAxis stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
+                    <Tooltip contentStyle={tooltipStyle} formatter={(value) => formatRs(Number(value))} />
+                    <Line type="monotone" dataKey="netWorth" stroke="var(--chart-1)" strokeWidth={2} dot={false} name="Net flow" />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
             </CardContent>
           </Card>
         </>
       )}
     </div>
-  )
+  );
 }
